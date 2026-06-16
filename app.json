@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "DigiForce",
-    "slug": "hr-review-app",
+    "slug": "digiforce",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -30,7 +30,14 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-secure-store"]
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "061374c2-bab3-4190-afd0-7a06b2a7a6d6"
+      }
+    },
+    "owner": "digitological-team"
   }
 }
-
