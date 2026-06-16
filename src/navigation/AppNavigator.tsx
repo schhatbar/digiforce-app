@@ -16,7 +16,7 @@ import { useMobileMenu } from "@hooks/useMobileMenu";
 
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 
-import { ScreenSafeArea } from "@components/ui/ScreenSafeArea";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 
 import { LoginScreen } from "@screens/LoginScreen";
 
@@ -111,9 +111,7 @@ const MainTabs: React.FC = () => {
 
 
   return (
-
-    <ScreenSafeArea edges={["top", "left", "right"]} style={{ backgroundColor: theme.colors.surface }}>
-
+    <View style={styles.mainTabs}>
       <Tab.Navigator
 
         initialRouteName={initialRouteName}
@@ -122,7 +120,7 @@ const MainTabs: React.FC = () => {
 
           headerShown: true,
 
-          headerStatusBarHeight: 0,
+          headerStatusBarHeight: insets.top,
 
           headerStyle: {
 
@@ -229,11 +227,8 @@ const MainTabs: React.FC = () => {
         />
 
       </Tab.Navigator>
-
-    </ScreenSafeArea>
-
+    </View>
   );
-
 };
 
 
@@ -249,17 +244,11 @@ export const AppNavigator: React.FC = () => {
   if (!initialized) {
 
     return (
-
-      <ScreenSafeArea>
-
+      <ScreenLayout>
         <View style={styles.bootCenter}>
-
           <ActivityIndicator color={theme.colors.primary} size="large" />
-
         </View>
-
-      </ScreenSafeArea>
-
+      </ScreenLayout>
     );
 
   }
@@ -419,7 +408,10 @@ export const AppNavigator: React.FC = () => {
 
 
 const styles = {
-
+  mainTabs: {
+    flex: 1,
+    backgroundColor: theme.colors.surface
+  },
   bootCenter: {
 
     flex: 1,

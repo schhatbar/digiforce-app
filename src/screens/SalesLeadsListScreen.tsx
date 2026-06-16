@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   RefreshControl,
@@ -16,18 +16,28 @@ import { FilterBar } from "@components/FilterBar";
 import { EmptyState } from "@components/ui/EmptyState";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { FloatingActionButton } from "@components/ui/FloatingActionButton";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { getApiErrorMessage } from "@api/client";
 import { getLeadsKanban } from "@api/salesApi";
+import { AppButton } from "@components/ui/AppButton";
+import { getApiBaseUrl } from "@config/env";
+import { LEAD_TYPES } from "@config/salesLeadTypes";
 import { STAGE_LABELS, SPANCO_STAGES } from "@config/salesSpanco";
 import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import type { RootStackParamList } from "@navigation/AppNavigator";
-import type { SalesLead } from "@types/domain";
+import type { LeadType, SalesLead } from "@types/domain";
 import { theme } from "@theme/theme";
 
 const STAGE_OPTIONS = SPANCO_STAGES.map(stage => ({
   id: stage,
   label: STAGE_LABELS[stage]
+}));
+
+const LEAD_TYPE_OPTIONS = LEAD_TYPES.map(type => ({
+  id: type.code,
+  label: type.label
 }));
 
 export const SalesLeadsListScreen: React.FC = () => {
@@ -36,7 +46,14 @@ export const SalesLeadsListScreen: React.FC = () => {
   const { canViewLeads, canManageLeads } = usePermissions();
   const { fabBottom, listBottomPadding } = useLayoutInsets();
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<string | null>(null);
+  const [leadTypeFilter, setLeadTypeFilter] = useState<LeadType | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const goToCreate = useCallback(() => {
     navigation.navigate("CreateLead");
@@ -49,9 +66,14 @@ export const SalesLeadsListScreen: React.FC = () => {
     refetch,
     error
   } = useQuery({
-    queryKey: ["sales-leads", query],
-    queryFn: () => getLeadsKanban({ query }),
-    enabled: canViewLeads
+    queryKey: ["sales-leads", debouncedQuery, leadTypeFilter],
+    queryFn: () =>
+      getLeadsKanban({
+        query: debouncedQuery,
+        leadType: leadTypeFilter ?? undefined
+      }),
+    enabled: canViewLeads,
+    retry: 1
   });
 
   const leads = useMemo(() => {
@@ -73,23 +95,38 @@ export const SalesLeadsListScreen: React.FC = () => {
 
   if (!canViewLeads) {
     return (
-      <EmptyState
-        title="No access"
-        message="You need sales.leads.view permission to see leads."
-      />
+      <ScreenLayout>
+        <EmptyState
+          title="No access"
+          message="You need sales.leads.view or sales.leads.manage permission to see leads."
+        />
+      </ScreenLayout>
     );
   }
 
   if (isLoading && (data?.allLeads == null || data.allLeads.length === 0)) {
-    return <LoadingSpinner />;
+    return (
+      <ScreenLayout>
+        <LoadingSpinner />
+      </ScreenLayout>
+    );
   }
 
   if (error) {
+    const errorMessage = getApiErrorMessage(
+      error,
+      "Could not load leads. Check your connection and try again."
+    );
     return (
-      <EmptyState
-        title="Could not load leads"
-        message={error instanceof Error ? error.message : "Try again later."}
-      />
+      <ScreenLayout>
+        <EmptyState
+          title="Could not load leads"
+          message={`${errorMessage}\n\nAPI: ${getApiBaseUrl()}`}
+        />
+        <View style={styles.retryWrap}>
+          <AppButton label="Retry" onPress={() => void refetch()} />
+        </View>
+      </ScreenLayout>
     );
   }
 
@@ -100,7 +137,8 @@ export const SalesLeadsListScreen: React.FC = () => {
   );
 
   return (
-    <View style={styles.container}>
+    <ScreenLayout>
+      <View style={styles.container}>
       <ScreenHeader
         title="SPANCO Pipeline"
         subtitle={`${openCount} open lead${openCount === 1 ? "" : "s"} · ${negotiationCount} in negotiation/close`}
@@ -138,6 +176,12 @@ export const SalesLeadsListScreen: React.FC = () => {
       </View>
 
       <View style={styles.filterWrap}>
+        <FilterBar
+          label="Lead type"
+          options={LEAD_TYPE_OPTIONS}
+          selectedId={leadTypeFilter}
+          onSelect={id => setLeadTypeFilter(id as LeadType | null)}
+        />
         <FilterBar
           label="Filter by stage"
           options={STAGE_OPTIONS}
@@ -177,7 +221,8 @@ export const SalesLeadsListScreen: React.FC = () => {
       {canManageLeads ? (
         <FloatingActionButton label="New lead" onPress={goToCreate} icon="add" bottom={fabBottom} />
       ) : null}
-    </View>
+      </View>
+    </ScreenLayout>
   );
 };
 
@@ -247,5 +292,9 @@ const styles = StyleSheet.create({
   },
   item: {
     marginBottom: theme.spacing(2)
+  },
+  retryWrap: {
+    paddingHorizontal: theme.spacing(5),
+    paddingBottom: theme.spacing(6)
   }
 });

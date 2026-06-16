@@ -14,11 +14,12 @@
         "lint": "eslint . --ext .ts,.tsx",
         "build:apk": "python ../scripts/build_hr_review_apk.py",
         "build:apk:local": "python ../scripts/build_hr_review_apk.py --local",
+        "build:apk:debug": "python ../scripts/build_hr_review_apk.py --local --debug",
         "build:apk:eas": "python ../scripts/build_hr_review_apk.py --eas",
         "postinstall": "python ../scripts/ensure_hr_review_babel_deps.py && python ../scripts/ensure_hr_review_assets.py"
     },
     "dependencies": {
-        "@expo/vector-icons": "^15.0.3",
+        "@expo/vector-icons": "~15.0.3",
         "@hookform/resolvers": "^3.9.0",
         "@react-navigation/bottom-tabs": "^7.0.0",
         "@react-navigation/native": "^7.0.0",
@@ -27,8 +28,8 @@
         "axios": "^1.7.7",
         "babel-preset-expo": "~54.0.11",
         "expo": "~54.0.0",
+        "expo-build-properties": "~1.0.10",
         "expo-secure-store": "~15.0.8",
-        "expo-status-bar": "^56.0.4",
         "node-forge": "^1.4.0",
         "react": "19.1.0",
         "react-dom": "19.1.0",
@@ -55,5 +56,8 @@
         "jest-expo": "~54.0.17",
         "react-test-renderer": "19.1.0",
         "typescript": "~5.9.2"
+    },
+    "overrides": {
+        "expo-font": "~14.0.12"
     }
 }

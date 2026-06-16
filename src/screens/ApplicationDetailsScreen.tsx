@@ -25,6 +25,7 @@ import type { RootStackParamList } from "@navigation/AppNavigator";
 import type { ApplicationStage } from "@types/domain";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { theme } from "@theme/theme";
 
 type DetailsRoute = RouteProp<RootStackParamList, "ApplicationDetails">;
@@ -86,18 +87,23 @@ export const ApplicationDetailsScreen: React.FC = () => {
   }, []);
 
   if (isLoading || application == null) {
-    return <LoadingSpinner />;
+    return (
+      <ScreenLayout variant="content">
+        <LoadingSpinner />
+      </ScreenLayout>
+    );
   }
 
   const { candidate, job, stage, tags, owner } = application;
   const resumeUrl = candidate.resumeUrl;
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-      showsVerticalScrollIndicator={false}
-    >
+    <ScreenLayout variant="content">
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
       <AppCard>
         <View style={styles.header}>
           <Avatar
@@ -215,6 +221,7 @@ export const ApplicationDetailsScreen: React.FC = () => {
         </AppCard>
       )}
     </ScrollView>
+    </ScreenLayout>
   );
 };
 

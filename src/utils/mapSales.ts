@@ -6,6 +6,7 @@ import type {
   SpancoStage
 } from "@types/domain";
 import { SPANCO_STAGES } from "@config/salesSpanco";
+import { resolveLeadType } from "@config/salesLeadTypes";
 
 type RawUserRef = {
   _id?: string;
@@ -28,6 +29,7 @@ type RawLead = {
   email?: string;
   phone?: string;
   notes?: string;
+  leadType?: string;
   stage?: string;
   status?: string;
   location?: string;
@@ -96,17 +98,20 @@ function normalizeStage(stage: string | undefined): SpancoStage {
 
 export function mapApiLead(raw: RawLead): SalesLead {
   const id = raw._id ?? raw.id;
-  if (!id || !raw.companyName) {
+  if (!id) {
     throw new Error("Incomplete lead from API");
   }
 
+  const companyName = String(raw.companyName ?? "").trim() || "Unnamed company";
+
   return {
     id: String(id),
-    companyName: raw.companyName,
+    companyName,
     contactName: raw.contactName ?? "",
     email: raw.email ?? "",
     phone: raw.phone ?? "",
     notes: raw.notes ?? "",
+    leadType: resolveLeadType(raw.leadType),
     stage: normalizeStage(raw.stage),
     status: raw.status ?? "open",
     location: raw.location ?? "",

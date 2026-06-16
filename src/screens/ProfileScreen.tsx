@@ -4,13 +4,16 @@ import { useAuth } from "@hooks/useAuth";
 import { Avatar } from "@components/ui/Avatar";
 import { AppButton } from "@components/ui/AppButton";
 import { EmptyState } from "@components/ui/EmptyState";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { useMobileMenu } from "@hooks/useMobileMenu";
+import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { getUserRoleLabels } from "@utils/formatUserRoles";
 import { theme } from "@theme/theme";
 
 export const ProfileScreen: React.FC = () => {
   const { user, logout, loading } = useAuth();
   const { hasAnyMenuAccess } = useMobileMenu();
+  const { tabBarHeight } = useLayoutInsets();
 
   if (user == null) {
     return null;
@@ -19,7 +22,8 @@ export const ProfileScreen: React.FC = () => {
   const roleLabels = getUserRoleLabels(user);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScreenLayout variant="content">
+      <ScrollView contentContainerStyle={[styles.container, { paddingBottom: tabBarHeight + 16 }]}>
       <View style={styles.card}>
         <Avatar
           name={user.name}
@@ -62,6 +66,7 @@ export const ProfileScreen: React.FC = () => {
         />
       </View>
     </ScrollView>
+    </ScreenLayout>
   );
 };
 

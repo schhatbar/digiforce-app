@@ -46,7 +46,7 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     label: "Leads (SPANCO)",
     sectionId: "sales",
     sectionTitle: "Sales",
-    permission: "sales.leads.view",
+    permissions: ["sales.leads.view", "sales.leads.manage"],
     icon: "people-outline",
     implemented: true,
     route: "SalesLeadsList"

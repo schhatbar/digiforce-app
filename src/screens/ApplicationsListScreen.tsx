@@ -12,6 +12,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ApplicationListItem } from "@components/ApplicationListItem";
 import { FilterBar } from "@components/FilterBar";
 import { EmptyState } from "@components/ui/EmptyState";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import {
   listApplications,
@@ -72,13 +73,18 @@ export const ApplicationsListScreen: React.FC = () => {
   }, [refetch]);
 
   if (isLoading && (data?.data == null || data.data.length === 0)) {
-    return <LoadingSpinner />;
+    return (
+      <ScreenLayout variant="content">
+        <LoadingSpinner />
+      </ScreenLayout>
+    );
   }
 
   const applications = data?.data ?? [];
 
   return (
-    <View style={styles.container}>
+    <ScreenLayout variant="content">
+      <View style={styles.container}>
       <View style={styles.searchRow}>
         <TextInput
           style={styles.searchInput}
@@ -121,7 +127,8 @@ export const ApplicationsListScreen: React.FC = () => {
           />
         }
       />
-    </View>
+      </View>
+    </ScreenLayout>
   );
 };
 

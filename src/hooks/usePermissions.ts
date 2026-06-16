@@ -17,7 +17,7 @@ export function usePermissions() {
     can,
     canAny,
     canViewPortalOverview: can("portalOverview.view"),
-    canViewLeads: can("sales.leads.view"),
+    canViewLeads: canAny(["sales.leads.view", "sales.leads.manage"]),
     canManageLeads: can("sales.leads.manage"),
     canManageFollowUps: can("sales.followUps.manage"),
     canCreateFollowUp: canAny(["sales.followUps.manage", "sales.leads.manage"]),

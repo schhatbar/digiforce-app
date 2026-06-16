@@ -81,6 +81,9 @@ export type SpancoStage =
   | "CLOSURE"
   | "ORDER";
 
+/** Lead category — sync with config/salesLeadTypes.ts and backend constants. */
+export type LeadType = "call" | "meeting";
+
 export type FollowUpType = "call" | "meeting" | "online_meeting" | "other";
 
 export type FollowUpOutcome =
@@ -108,6 +111,7 @@ export interface SalesLead {
   email?: string;
   phone?: string;
   notes?: string;
+  leadType?: LeadType;
   stage: SpancoStage;
   status: "open" | "converted" | string;
   location?: string;

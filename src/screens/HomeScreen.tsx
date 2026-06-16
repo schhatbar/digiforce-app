@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { MenuModuleCard } from "@components/home/MenuModuleCard";
 import { useMobileMenu } from "@hooks/useMobileMenu";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
@@ -26,8 +27,9 @@ export const HomeScreen: React.FC = () => {
   );
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader
+    <ScreenLayout>
+      <View style={styles.container}>
+        <ScreenHeader
         title="Home"
         subtitle="Modules available for your role"
         icon="home-outline"
@@ -69,7 +71,8 @@ export const HomeScreen: React.FC = () => {
           </View>
         ))}
       </ScrollView>
-    </View>
+      </View>
+    </ScreenLayout>
   );
 };
 

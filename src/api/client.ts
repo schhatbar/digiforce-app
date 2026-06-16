@@ -8,6 +8,10 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(async config => {
+  // Resolve on each request so Metro reload after .env changes picks up the URL.
+  // eslint-disable-next-line no-param-reassign
+  config.baseURL = getApiBaseUrl();
+
   const token = await getAuthToken();
   if (token && config.headers) {
     // eslint-disable-next-line no-param-reassign
@@ -42,7 +46,17 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
       return `Cannot reach the server (${apiUrl}). Check your network connection and API URL.`;
     }
 
+    const status = axiosError.response.status;
     const message = axiosError.response.data?.message;
+    if (status === 401) {
+      return message || "Session expired. Please sign in again.";
+    }
+    if (status === 403) {
+      return (
+        message ||
+        "You do not have permission to view sales leads. Ask an admin to grant sales.leads.view or sales.leads.manage on your role."
+      );
+    }
     if (message) {
       return message;
     }

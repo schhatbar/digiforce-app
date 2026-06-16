@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppCard } from "@components/ui/AppCard";
 import { StageBadge } from "@components/sales/StageBadge";
+import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
 import { formatExecutiveDisplay } from "@utils/mapSales";
 import { getStageColor } from "@theme/stageColors";
 import { theme } from "@theme/theme";
@@ -26,6 +27,9 @@ export const LeadListItem: React.FC<LeadListItemProps> = ({ lead, onPress }) => 
       <AppCard style={[styles.card, { borderLeftColor: accent }]}>
         <View style={styles.header}>
           <View style={styles.titleCol}>
+            <View style={styles.badgeRow}>
+              <LeadTypeBadge type={lead.leadType} compact />
+            </View>
             <Text style={styles.company} numberOfLines={1}>
               {lead.companyName}
             </Text>
@@ -77,6 +81,10 @@ const styles = StyleSheet.create({
   },
   titleCol: {
     flex: 1
+  },
+  badgeRow: {
+    flexDirection: "row",
+    marginBottom: theme.spacing(1)
   },
   company: {
     fontSize: 17,

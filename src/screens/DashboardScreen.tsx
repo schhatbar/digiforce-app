@@ -10,6 +10,7 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { EmptyState } from "@components/ui/EmptyState";
 import { KpiCard } from "@components/dashboard/KpiCard";
@@ -40,23 +41,31 @@ export const DashboardScreen: React.FC = () => {
 
   if (!canViewPortalOverview) {
     return (
-      <EmptyState
-        title="No access"
-        message="Portal overview is available to admin roles with portalOverview.view."
-      />
+      <ScreenLayout variant="content">
+        <EmptyState
+          title="No access"
+          message="Portal overview is available to admin roles with portalOverview.view."
+        />
+      </ScreenLayout>
     );
   }
 
   if (isLoading && !data) {
-    return <LoadingSpinner />;
+    return (
+      <ScreenLayout variant="content">
+        <LoadingSpinner />
+      </ScreenLayout>
+    );
   }
 
   if (error) {
     return (
-      <EmptyState
-        title="Could not load dashboard"
-        message={error instanceof Error ? error.message : "Try again later."}
-      />
+      <ScreenLayout variant="content">
+        <EmptyState
+          title="Could not load dashboard"
+          message={error instanceof Error ? error.message : "Try again later."}
+        />
+      </ScreenLayout>
     );
   }
 
@@ -65,8 +74,9 @@ export const DashboardScreen: React.FC = () => {
   const hasAnySection = Object.keys(sections).length > 0;
 
   return (
-    <View style={styles.container}>
-      <ScreenHeader
+    <ScreenLayout variant="content">
+      <View style={styles.container}>
+        <ScreenHeader
         title="Dashboard"
         subtitle="Portal overview — modules you can access"
         icon="grid-outline"
@@ -164,7 +174,8 @@ export const DashboardScreen: React.FC = () => {
           </DashboardSection>
         ) : null}
       </ScrollView>
-    </View>
+      </View>
+    </ScreenLayout>
   );
 };
 

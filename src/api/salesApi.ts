@@ -1,7 +1,15 @@
 import { apiClient } from "./client";
-import type { FollowUpType, SalesFollowUp, SalesLead, SpancoStage } from "@types/domain";
+import type { FollowUpType, LeadType, SalesFollowUp, SalesLead, SpancoStage } from "@types/domain";
 import { unwrapApiData } from "@utils/apiResponse";
 import { mapApiFollowUp, mapApiLead } from "@utils/mapSales";
+
+function mapKanbanLeadSafe(row: unknown): SalesLead | null {
+  try {
+    return mapApiLead(row as Parameters<typeof mapApiLead>[0]);
+  } catch {
+    return null;
+  }
+}
 
 export interface KanbanData {
   stages: SpancoStage[];
@@ -12,6 +20,7 @@ export interface KanbanData {
 export interface LeadsListParams {
   query?: string;
   ownerUserId?: string;
+  leadType?: LeadType;
 }
 
 function mapKanbanPayload(data: {
@@ -24,7 +33,9 @@ function mapKanbanPayload(data: {
 
   stages.forEach(stage => {
     const rows = data.byStage?.[stage] ?? [];
-    const mapped = rows.map(row => mapApiLead(row as Parameters<typeof mapApiLead>[0]));
+    const mapped = rows
+      .map(row => mapKanbanLeadSafe(row))
+      .filter((lead): lead is SalesLead => lead != null);
     byStage[stage] = mapped;
     allLeads.push(...mapped);
   });
@@ -36,7 +47,8 @@ export async function getLeadsKanban(params?: LeadsListParams): Promise<KanbanDa
   const response = await apiClient.get("/sales/leads/kanban", {
     params: {
       q: params?.query?.trim() || undefined,
-      ownerUserId: params?.ownerUserId || undefined
+      ownerUserId: params?.ownerUserId || undefined,
+      leadType: params?.leadType || undefined
     }
   });
   const data = unwrapApiData<{ stages?: string[]; byStage?: Record<string, unknown[]> }>(
@@ -54,6 +66,7 @@ export interface CreateLeadInput {
   location?: string;
   productPitch?: string;
   callingFeedback?: string;
+  leadType?: LeadType;
   stage?: SpancoStage;
   followUpAt?: string;
   meetingAt?: string;
@@ -73,7 +86,7 @@ export async function patchLeadStage(leadId: string, stage: SpancoStage): Promis
 
 export async function patchLead(
   leadId: string,
-  body: Partial<CreateLeadInput> & { notes?: string; callingFeedback?: string }
+  body: Partial<CreateLeadInput> & { notes?: string; callingFeedback?: string; leadType?: LeadType }
 ): Promise<SalesLead> {
   const response = await apiClient.patch(`/sales/leads/${leadId}`, body);
   const data = unwrapApiData<{ lead: unknown }>(response.data);

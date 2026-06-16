@@ -8,12 +8,15 @@ import { AppTextInput } from "@components/ui/AppTextInput";
 import { AppButton } from "@components/ui/AppButton";
 import { AppCard } from "@components/ui/AppCard";
 import { LeadStagePicker } from "@components/sales/LeadStagePicker";
+import { LeadTypePicker } from "@components/sales/LeadTypePicker";
 import { createLead } from "@api/salesApi";
+import { DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
 import { getApiErrorMessage } from "@api/client";
 import type { RootStackParamList } from "@navigation/AppNavigator";
-import type { SpancoStage } from "@types/domain";
+import type { LeadType, SpancoStage } from "@types/domain";
 import { theme } from "@theme/theme";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 
 export const CreateLeadScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -28,6 +31,7 @@ export const CreateLeadScreen: React.FC = () => {
   const [productPitch, setProductPitch] = useState("");
   const [notes, setNotes] = useState("");
   const [stage, setStage] = useState<SpancoStage>("SUSPECT");
+  const [leadType, setLeadType] = useState<LeadType>(DEFAULT_LEAD_TYPE);
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -39,6 +43,7 @@ export const CreateLeadScreen: React.FC = () => {
         location: location.trim() || undefined,
         productPitch: productPitch.trim() || undefined,
         notes: notes.trim() || undefined,
+        leadType,
         stage
       }),
     onSuccess: lead => {
@@ -64,10 +69,11 @@ export const CreateLeadScreen: React.FC = () => {
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-    >
+    <ScreenLayout variant="content">
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+      >
       <AppCard style={styles.introCard}>
         <View style={styles.introRow}>
           <View style={styles.introIcon}>
@@ -108,6 +114,7 @@ export const CreateLeadScreen: React.FC = () => {
 
       <Text style={styles.sectionTitle}>Pipeline</Text>
       <AppCard>
+        <LeadTypePicker value={leadType} onSelect={setLeadType} />
         <LeadStagePicker value={stage} onSelect={setStage} />
         <AppTextInput
           label="Product pitch"
@@ -126,6 +133,7 @@ export const CreateLeadScreen: React.FC = () => {
         />
       </View>
     </ScrollView>
+    </ScreenLayout>
   );
 };
 

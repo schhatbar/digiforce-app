@@ -1,11 +1,13 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
-  KeyboardAvoidingView,
+  Keyboard,
+  type KeyboardEvent,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View
 } from "react-native";
 import { z } from "zod";
@@ -13,8 +15,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AppButton } from "@components/ui/AppButton";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import { DigiForceLogo } from "@components/ui/DigiForceLogo";
-import { ScreenSafeArea } from "@components/ui/ScreenSafeArea";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { useAuth } from "@hooks/useAuth";
+import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { APP_NAME, APP_TAGLINE } from "@config/appConfig";
 import { theme } from "@theme/theme";
 
@@ -25,9 +28,78 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const KEYBOARD_FIELD_GAP = theme.spacing(3);
+
 export const LoginScreen: React.FC = () => {
   const { login, loading, loginError, clearLoginError } = useAuth();
+  const { insets } = useLayoutInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const passwordWrapRef = useRef<View>(null);
+  const scrollYRef = useRef(0);
+  const keyboardTopYRef = useRef(0);
+  const pendingPasswordScrollRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const scrollPasswordByKeyboardOverlap = useCallback((keyboardTopY: number) => {
+    const measureAndScroll = () => {
+      passwordWrapRef.current?.measureInWindow((_x, fieldY, _w, fieldH) => {
+        const fieldBottom = fieldY + fieldH;
+        const visibleBottom = keyboardTopY - KEYBOARD_FIELD_GAP;
+        const overlap = fieldBottom - visibleBottom;
+
+        if (overlap <= 0) {
+          return;
+        }
+
+        scrollRef.current?.scrollTo({
+          y: scrollYRef.current + overlap,
+          animated: true
+        });
+      });
+    };
+
+    if (Platform.OS === "android") {
+      setTimeout(measureAndScroll, 50);
+      return;
+    }
+
+    requestAnimationFrame(measureAndScroll);
+  }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const onKeyboardShow = (event: KeyboardEvent) => {
+      keyboardTopYRef.current = event.endCoordinates.screenY;
+      if (pendingPasswordScrollRef.current) {
+        scrollPasswordByKeyboardOverlap(event.endCoordinates.screenY);
+        pendingPasswordScrollRef.current = false;
+      }
+    };
+
+    const onKeyboardHide = () => {
+      keyboardTopYRef.current = 0;
+      pendingPasswordScrollRef.current = false;
+    };
+
+    const showSub = Keyboard.addListener(showEvent, onKeyboardShow);
+    const hideSub = Keyboard.addListener(hideEvent, onKeyboardHide);
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [scrollPasswordByKeyboardOverlap]);
+
+  const onPasswordFocus = useCallback(() => {
+    pendingPasswordScrollRef.current = true;
+    if (keyboardTopYRef.current > 0) {
+      scrollPasswordByKeyboardOverlap(keyboardTopYRef.current);
+      pendingPasswordScrollRef.current = false;
+    }
+  }, [scrollPasswordByKeyboardOverlap]);
 
   const {
     control,
@@ -55,15 +127,23 @@ export const LoginScreen: React.FC = () => {
 
   const isBusy = loading || submitting;
 
+  const minScrollHeight = windowHeight - insets.top;
+
   return (
-    <ScreenSafeArea>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+    <ScreenLayout>
+      <View style={styles.container}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { minHeight: minScrollHeight, paddingBottom: insets.bottom + theme.spacing(6) }
+          ]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={event => {
+            scrollYRef.current = event.nativeEvent.contentOffset.y;
+          }}
         >
         <View style={styles.card}>
           <View style={styles.header}>
@@ -97,24 +177,27 @@ export const LoginScreen: React.FC = () => {
             )}
           />
 
-          <Controller
-            control={control}
-            name="password"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <AppTextInput
-                label="Password"
-                secureTextEntry
-                autoCapitalize="none"
-                autoComplete="password"
-                textContentType="password"
-                placeholder="••••••••"
-                onBlur={onBlur}
-                onChangeText={onChange}
-                value={value}
-                error={errors.password?.message}
-              />
-            )}
-          />
+          <View ref={passwordWrapRef} collapsable={false}>
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AppTextInput
+                  label="Password"
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="password"
+                  textContentType="password"
+                  placeholder="••••••••"
+                  onBlur={onBlur}
+                  onFocus={onPasswordFocus}
+                  onChangeText={onChange}
+                  value={value}
+                  error={errors.password?.message}
+                />
+              )}
+            />
+          </View>
 
           <AppButton
             label={isBusy ? "Signing in..." : "Sign in"}
@@ -127,8 +210,8 @@ export const LoginScreen: React.FC = () => {
           </Text>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
-    </ScreenSafeArea>
+      </View>
+    </ScreenLayout>
   );
 };
 
@@ -141,7 +224,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     paddingHorizontal: theme.spacing(5),
-    paddingVertical: theme.spacing(6)
+    paddingTop: theme.spacing(6)
   },
   card: {
     backgroundColor: theme.colors.surface,

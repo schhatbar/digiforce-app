@@ -17,6 +17,8 @@ import { AppTextInput } from "@components/ui/AppTextInput";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { LeadStagePicker } from "@components/sales/LeadStagePicker";
+import { LeadTypePicker } from "@components/sales/LeadTypePicker";
+import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
 import { FollowUpListItem } from "@components/sales/FollowUpListItem";
 import { FollowUpForm, type FollowUpFormSubmit } from "@components/sales/FollowUpForm";
 import { StageBadge } from "@components/sales/StageBadge";
@@ -33,8 +35,9 @@ import { formatExecutiveDisplay } from "@utils/mapSales";
 import { getStageColor } from "@theme/stageColors";
 import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { ScreenLayout } from "@components/ui/ScreenLayout";
 import type { RootStackParamList } from "@navigation/AppNavigator";
-import type { SalesFollowUp, SpancoStage } from "@types/domain";
+import type { SalesFollowUp, LeadType, SpancoStage } from "@types/domain";
 import { theme } from "@theme/theme";
 
 type LeadDetailRoute = RouteProp<RootStackParamList, "LeadDetail">;
@@ -98,6 +101,11 @@ export const LeadDetailScreen: React.FC = () => {
     onSuccess: invalidate
   });
 
+  const leadTypeMutation = useMutation({
+    mutationFn: (nextType: LeadType) => patchLead(leadId, { leadType: nextType }),
+    onSuccess: invalidate
+  });
+
   const createFollowUpMutation = useMutation({
     mutationFn: async (payload: FollowUpFormSubmit) => {
       const created = await createFollowUp({
@@ -133,6 +141,14 @@ export const LeadDetailScreen: React.FC = () => {
     [canManageLeads, stageMutation]
   );
 
+  const handleLeadTypeChange = useCallback(
+    (nextType: LeadType) => {
+      if (!canManageLeads) return;
+      leadTypeMutation.mutate(nextType);
+    },
+    [canManageLeads, leadTypeMutation]
+  );
+
   const handleSaveNotes = useCallback(() => {
     if (!canManageLeads) return;
     notesMutation.mutate(notesDraft);
@@ -147,19 +163,27 @@ export const LeadDetailScreen: React.FC = () => {
   );
 
   if (isLoading || lead == null) {
-    return <LoadingSpinner />;
+    return (
+      <ScreenLayout variant="content">
+        <LoadingSpinner />
+      </ScreenLayout>
+    );
   }
 
   const stageColors = getStageColor(lead.stage);
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-    >
+    <ScreenLayout variant="content">
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+      >
       <AppCard style={[styles.heroCard, { borderLeftColor: stageColors.accent }]}>
         <View style={styles.heroTop}>
           <View style={styles.heroText}>
+            <View style={styles.heroBadges}>
+              <LeadTypeBadge type={lead.leadType} />
+            </View>
             <Text style={styles.company}>{lead.companyName}</Text>
             <Text style={styles.subtitle}>{lead.contactName || "No contact name"}</Text>
           </View>
@@ -222,6 +246,18 @@ export const LeadDetailScreen: React.FC = () => {
       {activeTab === "overview" ? (
         <View style={styles.section}>
           <AppCard>
+            {canManageLeads ? (
+              <LeadTypePicker
+                value={lead.leadType ?? "call"}
+                onSelect={handleLeadTypeChange}
+                disabled={leadTypeMutation.isPending}
+              />
+            ) : (
+              <View style={styles.readonlyTypeRow}>
+                <Text style={styles.infoLabel}>Lead type</Text>
+                <LeadTypeBadge type={lead.leadType} />
+              </View>
+            )}
             <LeadStagePicker
               value={lead.stage}
               onSelect={handleStageChange}
@@ -301,6 +337,7 @@ export const LeadDetailScreen: React.FC = () => {
         </View>
       )}
     </ScrollView>
+    </ScreenLayout>
   );
 };
 
@@ -343,6 +380,10 @@ const styles = StyleSheet.create({
   },
   heroText: {
     flex: 1
+  },
+  heroBadges: {
+    flexDirection: "row",
+    marginBottom: theme.spacing(1)
   },
   company: {
     fontSize: 22,
@@ -407,6 +448,9 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing(4)
   },
   infoBlock: {
+    marginBottom: theme.spacing(3)
+  },
+  readonlyTypeRow: {
     marginBottom: theme.spacing(3)
   },
   infoLabel: {
