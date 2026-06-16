@@ -1,0 +1,150 @@
+import type {
+  LinkedClientRef,
+  SalesFollowUp,
+  SalesLead,
+  SalesUserRef,
+  SpancoStage
+} from "@types/domain";
+import { SPANCO_STAGES } from "@config/salesSpanco";
+
+type RawUserRef = {
+  _id?: string;
+  id?: string;
+  name?: string;
+  email?: string;
+};
+
+type RawClientRef = {
+  _id?: string;
+  id?: string;
+  companyName?: string;
+};
+
+type RawLead = {
+  _id?: string;
+  id?: string;
+  companyName?: string;
+  contactName?: string;
+  email?: string;
+  phone?: string;
+  notes?: string;
+  stage?: string;
+  status?: string;
+  location?: string;
+  productPitch?: string;
+  callingFeedback?: string;
+  meetingAt?: string | null;
+  followUpAt?: string | null;
+  executiveName?: string;
+  ownerUserId?: RawUserRef | string | null;
+  executiveUserId?: RawUserRef | string | null;
+  linkedClientId?: RawClientRef | string | null;
+  updatedAt?: string;
+};
+
+type RawFollowUp = {
+  _id?: string;
+  id?: string;
+  leadId?: string | null;
+  clientId?: string | null;
+  type?: string;
+  dueAt?: string | null;
+  notes?: string;
+  outcome?: string;
+  completedAt?: string | null;
+  assignedToUserId?: RawUserRef | string | null;
+  createdBy?: RawUserRef | string | null;
+  createdAt?: string;
+};
+
+function mapUserRef(raw: RawUserRef | string | null | undefined): SalesUserRef | null {
+  if (raw == null) return null;
+  if (typeof raw === "string") {
+    return { id: raw, name: raw };
+  }
+  const id = raw._id ?? raw.id;
+  if (!id) return null;
+  return {
+    id: String(id),
+    name: raw.name ?? raw.email ?? "User",
+    email: raw.email
+  };
+}
+
+function mapClientRef(raw: RawClientRef | string | null | undefined): LinkedClientRef | null {
+  if (raw == null) return null;
+  if (typeof raw === "string") {
+    return { id: raw, companyName: "Client" };
+  }
+  const id = raw._id ?? raw.id;
+  if (!id) return null;
+  return {
+    id: String(id),
+    companyName: raw.companyName ?? "Client"
+  };
+}
+
+function normalizeStage(stage: string | undefined): SpancoStage {
+  const s = String(stage ?? "SUSPECT")
+    .trim()
+    .toUpperCase();
+  const normalized = s === "ANALYSIS" ? "APPROACH" : s;
+  return SPANCO_STAGES.includes(normalized as SpancoStage)
+    ? (normalized as SpancoStage)
+    : "SUSPECT";
+}
+
+export function mapApiLead(raw: RawLead): SalesLead {
+  const id = raw._id ?? raw.id;
+  if (!id || !raw.companyName) {
+    throw new Error("Incomplete lead from API");
+  }
+
+  return {
+    id: String(id),
+    companyName: raw.companyName,
+    contactName: raw.contactName ?? "",
+    email: raw.email ?? "",
+    phone: raw.phone ?? "",
+    notes: raw.notes ?? "",
+    stage: normalizeStage(raw.stage),
+    status: raw.status ?? "open",
+    location: raw.location ?? "",
+    productPitch: raw.productPitch ?? "",
+    callingFeedback: raw.callingFeedback ?? "",
+    meetingAt: raw.meetingAt ?? null,
+    followUpAt: raw.followUpAt ?? null,
+    owner: mapUserRef(raw.ownerUserId),
+    executive: mapUserRef(raw.executiveUserId),
+    executiveName: raw.executiveName ?? "",
+    linkedClient: mapClientRef(raw.linkedClientId),
+    updatedAt: raw.updatedAt
+  };
+}
+
+export function mapApiFollowUp(raw: RawFollowUp): SalesFollowUp {
+  const id = raw._id ?? raw.id;
+  if (!id) {
+    throw new Error("Incomplete follow-up from API");
+  }
+
+  return {
+    id: String(id),
+    leadId: raw.leadId ?? null,
+    clientId: raw.clientId ?? null,
+    type: (raw.type ?? "other") as SalesFollowUp["type"],
+    dueAt: raw.dueAt ?? null,
+    notes: raw.notes ?? "",
+    outcome: (raw.outcome ?? "scheduled") as SalesFollowUp["outcome"],
+    completedAt: raw.completedAt ?? null,
+    assignedTo: mapUserRef(raw.assignedToUserId),
+    createdBy: mapUserRef(raw.createdBy),
+    createdAt: raw.createdAt
+  };
+}
+
+export function formatExecutiveDisplay(lead: SalesLead): string {
+  if (lead.executive?.name) return lead.executive.name;
+  if (lead.executiveName?.trim()) return lead.executiveName.trim();
+  return "—";
+}

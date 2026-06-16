@@ -1,0 +1,56 @@
+import axios, { AxiosError } from "axios";
+import { getApiBaseUrl } from "@config/env";
+import { getAuthToken } from "@utils/tokenStorage";
+
+export const apiClient = axios.create({
+  baseURL: getApiBaseUrl(),
+  timeout: 15000
+});
+
+apiClient.interceptors.request.use(async config => {
+  const token = await getAuthToken();
+  if (token && config.headers) {
+    // eslint-disable-next-line no-param-reassign
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  response => response,
+  error => Promise.reject(error)
+);
+
+export async function getStoredToken(): Promise<string | null> {
+  return getAuthToken();
+}
+
+export async function setStoredToken(token: string | null): Promise<void> {
+  const { setAuthToken } = await import("@utils/tokenStorage");
+  await setAuthToken(token);
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const axiosError = error as AxiosError<{ message?: string }>;
+
+    if (!axiosError.response) {
+      const apiUrl = getApiBaseUrl();
+      if (axiosError.code === "ECONNABORTED") {
+        return `Request timed out. Check that the API is reachable at ${apiUrl}.`;
+      }
+      return `Cannot reach the server (${apiUrl}). Check your network connection and API URL.`;
+    }
+
+    const message = axiosError.response.data?.message;
+    if (message) {
+      return message;
+    }
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fallback;
+}
