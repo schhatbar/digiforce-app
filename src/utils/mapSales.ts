@@ -38,6 +38,7 @@ type RawLead = {
   meetingAt?: string | null;
   followUpAt?: string | null;
   executiveName?: string;
+  assignedUserIds?: RawUserRef[] | string[] | null;
   ownerUserId?: RawUserRef | string | null;
   executiveUserId?: RawUserRef | string | null;
   linkedClientId?: RawClientRef | string | null;
@@ -96,6 +97,15 @@ function normalizeStage(stage: string | undefined): SpancoStage {
     : "SUSPECT";
 }
 
+function mapUserRefs(
+  raw: RawUserRef[] | string[] | null | undefined
+): SalesUserRef[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(item => mapUserRef(item))
+    .filter((u): u is SalesUserRef => u != null);
+}
+
 export function mapApiLead(raw: RawLead): SalesLead {
   const id = raw._id ?? raw.id;
   if (!id) {
@@ -121,6 +131,7 @@ export function mapApiLead(raw: RawLead): SalesLead {
     followUpAt: raw.followUpAt ?? null,
     owner: mapUserRef(raw.ownerUserId),
     executive: mapUserRef(raw.executiveUserId),
+    assignees: mapUserRefs(raw.assignedUserIds),
     executiveName: raw.executiveName ?? "",
     linkedClient: mapClientRef(raw.linkedClientId),
     updatedAt: raw.updatedAt
@@ -146,6 +157,13 @@ export function mapApiFollowUp(raw: RawFollowUp): SalesFollowUp {
     createdBy: mapUserRef(raw.createdBy),
     createdAt: raw.createdAt
   };
+}
+
+export function formatAssigneesDisplay(lead: SalesLead): string {
+  if (lead.assignees != null && lead.assignees.length > 0) {
+    return lead.assignees.map(a => a.name).join(", ");
+  }
+  return formatExecutiveDisplay(lead);
 }
 
 export function formatExecutiveDisplay(lead: SalesLead): string {

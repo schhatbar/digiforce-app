@@ -1,8 +1,8 @@
 /**
  * Mobile menu entries mirror web sidebar ([menuConfig.js]) permissions.
- * Set `implemented: true` only when the screen exists in hr-review-app.
+ * Set `implemented: true` only when the screen exists in digiforce-app.
  */
-export type MobileStackRoute = "PortalOverview" | "SalesLeadsList";
+import type { MobileStackRoute } from "@navigation/routes";
 
 export interface MobileMenuItem {
   id: string;
@@ -20,7 +20,6 @@ export const MOBILE_MODULE_UNAVAILABLE_MESSAGE =
   "This module is not available on the mobile app yet. Please contact your administrator for assistance.";
 
 export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
-  // Dashboard
   {
     id: "portal-overview",
     label: "Portal overview",
@@ -38,9 +37,9 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: null,
     permission: "recruitmentDashboard.view",
     icon: "bar-chart-outline",
-    implemented: false
+    implemented: true,
+    route: "RecruitmentDashboard"
   },
-  // Sales
   {
     id: "sales-leads",
     label: "Leads (SPANCO)",
@@ -51,72 +50,15 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     implemented: true,
     route: "SalesLeadsList"
   },
-  // Intern onboarding
-  {
-    id: "intern-onboarding-team",
-    label: "Onboarding dashboard",
-    sectionId: "intern_onboarding",
-    sectionTitle: "Intern onboarding",
-    permissions: ["onboarding.view.team", "onboarding.view.all"],
-    icon: "rocket-outline",
-    implemented: false
-  },
-  {
-    id: "my-intern-onboarding",
-    label: "My program",
-    sectionId: "intern_onboarding",
-    sectionTitle: "Intern onboarding",
-    permission: "onboarding.view.mine",
-    icon: "rocket-outline",
-    implemented: false
-  },
-  // Recruitment
-  {
-    id: "jobs",
-    label: "Jobs",
-    sectionId: "recruitment",
-    sectionTitle: "Recruitment",
-    permission: "jobs.view",
-    icon: "briefcase-outline",
-    implemented: false
-  },
-  {
-    id: "applications",
-    label: "Applications",
-    sectionId: "recruitment",
-    sectionTitle: "Recruitment",
-    permission: "applications.view",
-    icon: "document-text-outline",
-    implemented: false
-  },
-  {
-    id: "candidates",
-    label: "Candidates",
-    sectionId: "recruitment",
-    sectionTitle: "Recruitment",
-    permission: "candidates.view",
-    icon: "person-outline",
-    implemented: false
-  },
-  // Scheduling
-  {
-    id: "interviews",
-    label: "Interviews",
-    sectionId: "scheduling",
-    sectionTitle: "Scheduling",
-    permission: "interviews.view",
-    icon: "calendar-outline",
-    implemented: false
-  },
-  // Client management
   {
     id: "clients",
     label: "Clients",
     sectionId: "client_management",
     sectionTitle: "Client Management",
-    permission: "clients.view",
+    permissions: ["clients.view", "clients.viewAll"],
     icon: "business-outline",
-    implemented: false
+    implemented: true,
+    route: "ClientsList"
   },
   {
     id: "marketing",
@@ -125,7 +67,8 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: "Client Management",
     permission: "ads.portfolios.view",
     icon: "megaphone-outline",
-    implemented: false
+    implemented: true,
+    route: "MarketingPortfolios"
   },
   {
     id: "client-feedback-dashboard",
@@ -134,9 +77,84 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: "Client Management",
     permission: "clientFeedbackDashboard.view",
     icon: "chatbubble-ellipses-outline",
-    implemented: false
+    implemented: true,
+    route: "ClientFeedbackDashboard"
   },
-  // Reports
+  {
+    id: "intern-onboarding-team",
+    label: "Onboarding dashboard",
+    sectionId: "intern_onboarding",
+    sectionTitle: "Intern onboarding",
+    permissions: ["onboarding.view.team", "onboarding.view.all"],
+    icon: "rocket-outline",
+    implemented: true,
+    route: "InternOnboardingTeam"
+  },
+  {
+    id: "my-intern-onboarding",
+    label: "My program",
+    sectionId: "intern_onboarding",
+    sectionTitle: "Intern onboarding",
+    permission: "onboarding.view.mine",
+    icon: "rocket-outline",
+    implemented: true,
+    route: "MyInternOnboarding"
+  },
+  {
+    id: "jobs",
+    label: "Jobs",
+    sectionId: "recruitment",
+    sectionTitle: "Recruitment",
+    permission: "jobs.view",
+    icon: "briefcase-outline",
+    implemented: true,
+    route: "JobsList"
+  },
+  {
+    id: "applications",
+    label: "Applications",
+    sectionId: "recruitment",
+    sectionTitle: "Recruitment",
+    permission: "applications.view",
+    icon: "document-text-outline",
+    implemented: true,
+    route: "ApplicationsList"
+  },
+  {
+    id: "candidates",
+    label: "Candidates",
+    sectionId: "recruitment",
+    sectionTitle: "Recruitment",
+    permission: "candidates.view",
+    icon: "person-outline",
+    implemented: true,
+    route: "CandidatesList"
+  },
+  {
+    id: "interviews",
+    label: "Interviews",
+    sectionId: "scheduling",
+    sectionTitle: "Scheduling",
+    permissions: ["interviews.view", "interviews.manage"],
+    icon: "calendar-outline",
+    implemented: true,
+    route: "InterviewsList"
+  },
+  {
+    id: "leave-management",
+    label: "Leave Management",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permissions: [
+      "leave.approve",
+      "leave.view.team",
+      "leave.policy.manage",
+      "leave.balance.manage"
+    ],
+    icon: "calendar-number-outline",
+    implemented: true,
+    route: "LeaveManagement"
+  },
   {
     id: "analytics",
     label: "Analytics",
@@ -144,7 +162,8 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: "Reports",
     permission: "analytics.view",
     icon: "analytics-outline",
-    implemented: false
+    implemented: true,
+    route: "AnalyticsSummary"
   },
   {
     id: "user-activity",
@@ -153,7 +172,8 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: "Reports",
     permission: "userActivity.view",
     icon: "pulse-outline",
-    implemented: false
+    implemented: true,
+    route: "UserActivitySummary"
   },
   {
     id: "leave-reports",
@@ -162,9 +182,9 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: "Reports",
     permission: "leaveReports.view",
     icon: "reader-outline",
-    implemented: false
+    implemented: true,
+    route: "LeaveReports"
   },
-  // Work management
   {
     id: "daily-todo",
     label: "Daily Todo",
@@ -172,7 +192,98 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     sectionTitle: "Work Management",
     permission: "todos.view.mine",
     icon: "checkmark-circle-outline",
-    implemented: false
+    implemented: true,
+    route: "DailyTodoScreen"
+  },
+  {
+    id: "tasks",
+    label: "Tasks",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "tasks.view",
+    icon: "clipboard-outline",
+    implemented: true,
+    route: "TasksList"
+  },
+  {
+    id: "timesheets",
+    label: "Timesheets",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "tasks.timelogs.report.mine",
+    icon: "time-outline",
+    implemented: true,
+    route: "TimesheetsScreen"
+  },
+  {
+    id: "attendance",
+    label: "Attendance",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "attendance.view.mine",
+    icon: "finger-print-outline",
+    implemented: true,
+    route: "AttendanceScreen"
+  },
+  {
+    id: "my-leaves",
+    label: "My Leaves",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "leave.view.mine",
+    icon: "calendar-outline",
+    implemented: true,
+    route: "MyLeavesScreen"
+  },
+  {
+    id: "my-reviews",
+    label: "My Reviews",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "reviews.view.mine",
+    icon: "document-outline",
+    implemented: true,
+    route: "MyReviewsScreen"
+  },
+  {
+    id: "my-points",
+    label: "My Points",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "points.view.mine",
+    icon: "trophy-outline",
+    implemented: true,
+    route: "MyPointsScreen"
+  },
+  {
+    id: "team-reviews",
+    label: "Team Reviews",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "reviews.view.team",
+    icon: "people-circle-outline",
+    implemented: true,
+    route: "TeamReviewsScreen"
+  },
+  {
+    id: "employees",
+    label: "Employees",
+    sectionId: "employee_management",
+    sectionTitle: "Employee Management",
+    permission: "employee.view",
+    icon: "people-outline",
+    implemented: true,
+    route: "EmployeesList"
+  },
+  {
+    id: "designation-hierarchy",
+    label: "Designation Hierarchy",
+    sectionId: "employee_management",
+    sectionTitle: "Employee Management",
+    permission: "designation.tree.view",
+    icon: "git-network-outline",
+    implemented: true,
+    route: "DesignationHierarchy"
   },
   {
     id: "all-daily-todos",
@@ -184,106 +295,6 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     implemented: false
   },
   {
-    id: "tasks",
-    label: "Tasks",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "tasks.view",
-    icon: "clipboard-outline",
-    implemented: false
-  },
-  {
-    id: "timesheets",
-    label: "Timesheets",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "tasks.timelogs.report.mine",
-    icon: "time-outline",
-    implemented: false
-  },
-  {
-    id: "attendance",
-    label: "Attendance",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "attendance.view.mine",
-    icon: "finger-print-outline",
-    implemented: false
-  },
-  {
-    id: "my-leaves",
-    label: "My Leaves",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "leave.view.mine",
-    icon: "calendar-outline",
-    implemented: false
-  },
-  {
-    id: "leave-management",
-    label: "Leave Management",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permissions: [
-      "leave.approve",
-      "leave.view.team",
-      "leave.policy.manage",
-      "leave.balance.manage",
-      "leaveTypes.create",
-      "leaveTypes.update",
-      "leaveTypes.deactivate"
-    ],
-    icon: "calendar-number-outline",
-    implemented: false
-  },
-  {
-    id: "my-reviews",
-    label: "My Reviews",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "reviews.view.mine",
-    icon: "document-outline",
-    implemented: false
-  },
-  {
-    id: "my-points",
-    label: "My Points",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "points.view.mine",
-    icon: "trophy-outline",
-    implemented: false
-  },
-  {
-    id: "team-reviews",
-    label: "Team Reviews",
-    sectionId: "work_management",
-    sectionTitle: "Work Management",
-    permission: "reviews.view.team",
-    icon: "people-circle-outline",
-    implemented: false
-  },
-  // Employee management
-  {
-    id: "employees",
-    label: "Employees",
-    sectionId: "employee_management",
-    sectionTitle: "Employee Management",
-    permission: "employee.view",
-    icon: "people-outline",
-    implemented: false
-  },
-  {
-    id: "designation-hierarchy",
-    label: "Designation Hierarchy",
-    sectionId: "employee_management",
-    sectionTitle: "Employee Management",
-    permission: "designation.tree.view",
-    icon: "git-network-outline",
-    implemented: false
-  },
-  // Placement
-  {
     id: "aptitude-tests",
     label: "Aptitude tests",
     sectionId: "placement",
@@ -292,7 +303,6 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     icon: "school-outline",
     implemented: false
   },
-  // Admin (web-only for now — still show pending card if user has permission)
   {
     id: "users",
     label: "Users",

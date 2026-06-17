@@ -1,11 +1,12 @@
 import { apiClient } from "./client";
-import type { Application, Comment } from "@types/domain";
+import type { Application } from "@types/domain";
+import { unwrapApiData } from "@utils/apiResponse";
+import { mapApiApplication } from "@utils/mapApplications";
 
 export interface ApplicationsFilters {
-  query?: string;
   status?: string;
-  stage?: string;
-  ownerId?: string;
+  jobId?: string;
+  candidateId?: string;
 }
 
 export interface PaginatedApplicationsResponse {
@@ -20,60 +21,39 @@ export async function listApplications(
   pageSize: number,
   filters: ApplicationsFilters
 ): Promise<PaginatedApplicationsResponse> {
-  const response = await apiClient.get<PaginatedApplicationsResponse>(
-    "/applications",
-    { params: { page, pageSize, ...filters } }
+  const response = await apiClient.get("/applications", {
+    params: { page: page + 1, limit: pageSize, ...filters }
+  });
+  const data = unwrapApiData<{
+    applications?: unknown[];
+    pagination?: { total?: number; page?: number; limit?: number };
+  }>(response.data);
+  const applications = (data.applications ?? []).map(row =>
+    mapApiApplication(row as Parameters<typeof mapApiApplication>[0])
   );
-  return response.data;
+  return {
+    data: applications,
+    total: data.pagination?.total ?? applications.length,
+    page: (data.pagination?.page ?? page + 1) - 1,
+    pageSize: data.pagination?.limit ?? pageSize
+  };
 }
 
-export async function getApplicationById(
-  id: string
-): Promise<Application> {
-  const response = await apiClient.get<Application>(`/applications/${id}`);
-  return response.data;
+export async function getApplicationById(id: string): Promise<Application> {
+  const response = await apiClient.get(`/applications/${id}`);
+  const data = unwrapApiData<{ application?: unknown }>(response.data);
+  const raw = data.application ?? response.data;
+  return mapApiApplication(raw as Parameters<typeof mapApiApplication>[0]);
 }
 
-export async function updateApplicationStage(
+export async function updateApplicationStatus(
   id: string,
-  stage: string,
-  note?: string
+  status: string,
+  notes?: string
 ): Promise<Application> {
-  const response = await apiClient.patch<Application>(
-    `/applications/${id}/stage`,
-    { stage, note }
+  const response = await apiClient.put(`/applications/${id}`, { status, notes });
+  const data = unwrapApiData<{ application?: unknown }>(response.data);
+  return mapApiApplication(
+    (data.application ?? response.data) as Parameters<typeof mapApiApplication>[0]
   );
-  return response.data;
 }
-
-export async function updateApplicationOwner(
-  id: string,
-  ownerId: string
-): Promise<Application> {
-  const response = await apiClient.patch<Application>(
-    `/applications/${id}/owner`,
-    { ownerId }
-  );
-  return response.data;
-}
-
-export async function listComments(
-  applicationId: string
-): Promise<Comment[]> {
-  const response = await apiClient.get<Comment[]>(
-    `/applications/${applicationId}/comments`
-  );
-  return response.data;
-}
-
-export async function addComment(
-  applicationId: string,
-  body: string
-): Promise<Comment> {
-  const response = await apiClient.post<Comment>(
-    `/applications/${applicationId}/comments`,
-    { body }
-  );
-  return response.data;
-}
-

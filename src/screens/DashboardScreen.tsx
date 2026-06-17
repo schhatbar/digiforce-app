@@ -19,7 +19,7 @@ import { getPortalOverviewStats } from "@api/portalOverviewApi";
 import { STAGE_LABELS, SPANCO_STAGES } from "@config/salesSpanco";
 import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
-import type { RootStackParamList } from "@navigation/AppNavigator";
+import type { RootStackParamList } from "@navigation/routes";
 import { theme } from "@theme/theme";
 
 export const DashboardScreen: React.FC = () => {

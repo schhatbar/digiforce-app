@@ -19,14 +19,14 @@ import { FloatingActionButton } from "@components/ui/FloatingActionButton";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { getApiErrorMessage } from "@api/client";
-import { getLeadsKanban } from "@api/salesApi";
+import { getLeadsKanban, getSalesUserPicker } from "@api/salesApi";
 import { AppButton } from "@components/ui/AppButton";
 import { getApiBaseUrl } from "@config/env";
 import { LEAD_TYPES } from "@config/salesLeadTypes";
 import { STAGE_LABELS, SPANCO_STAGES } from "@config/salesSpanco";
 import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
-import type { RootStackParamList } from "@navigation/AppNavigator";
+import type { RootStackParamList } from "@navigation/routes";
 import type { LeadType, SalesLead } from "@types/domain";
 import { theme } from "@theme/theme";
 
@@ -49,6 +49,13 @@ export const SalesLeadsListScreen: React.FC = () => {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<string | null>(null);
   const [leadTypeFilter, setLeadTypeFilter] = useState<LeadType | null>(null);
+  const [assigneeFilter, setAssigneeFilter] = useState<string | null>(null);
+
+  const { data: assigneeOptions = [] } = useQuery({
+    queryKey: ["sales-user-picker"],
+    queryFn: getSalesUserPicker,
+    enabled: canViewLeads
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -66,11 +73,12 @@ export const SalesLeadsListScreen: React.FC = () => {
     refetch,
     error
   } = useQuery({
-    queryKey: ["sales-leads", debouncedQuery, leadTypeFilter],
+    queryKey: ["sales-leads", debouncedQuery, leadTypeFilter, assigneeFilter],
     queryFn: () =>
       getLeadsKanban({
         query: debouncedQuery,
-        leadType: leadTypeFilter ?? undefined
+        leadType: leadTypeFilter ?? undefined,
+        assignedUserId: assigneeFilter ?? undefined
       }),
     enabled: canViewLeads,
     retry: 1
@@ -176,6 +184,12 @@ export const SalesLeadsListScreen: React.FC = () => {
       </View>
 
       <View style={styles.filterWrap}>
+        <FilterBar
+          label="Assignee"
+          options={assigneeOptions.map(u => ({ id: u.id, label: u.name }))}
+          selectedId={assigneeFilter}
+          onSelect={setAssigneeFilter}
+        />
         <FilterBar
           label="Lead type"
           options={LEAD_TYPE_OPTIONS}

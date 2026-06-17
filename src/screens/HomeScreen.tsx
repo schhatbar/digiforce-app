@@ -8,7 +8,7 @@ import { MenuModuleCard } from "@components/home/MenuModuleCard";
 import { useMobileMenu } from "@hooks/useMobileMenu";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import type { MobileMenuItem } from "@config/mobileMenuConfig";
-import type { RootStackParamList } from "@navigation/AppNavigator";
+import type { RootStackParamList } from "@navigation/routes";
 import { theme } from "@theme/theme";
 
 export const HomeScreen: React.FC = () => {

@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View, Linking } from "react-native";
 import { useAuth } from "@hooks/useAuth";
 import { Avatar } from "@components/ui/Avatar";
 import { AppButton } from "@components/ui/AppButton";
@@ -7,6 +7,7 @@ import { EmptyState } from "@components/ui/EmptyState";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { useMobileMenu } from "@hooks/useMobileMenu";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { getApiBaseUrl } from "@config/env";
 import { getUserRoleLabels } from "@utils/formatUserRoles";
 import { theme } from "@theme/theme";
 
@@ -20,6 +21,7 @@ export const ProfileScreen: React.FC = () => {
   }
 
   const roleLabels = getUserRoleLabels(user);
+  const helpUrl = getApiBaseUrl().replace(/\/api\/?$/, "") + "/help";
 
   return (
     <ScreenLayout variant="content">
@@ -59,6 +61,11 @@ export const ProfileScreen: React.FC = () => {
       ) : null}
 
       <View style={styles.actions}>
+        <AppButton
+          label="Open Help (web)"
+          onPress={() => void Linking.openURL(helpUrl)}
+          variant="outline"
+        />
         <AppButton
           label="Log out"
           onPress={() => void logout()}

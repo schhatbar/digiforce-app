@@ -1,20 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  Keyboard,
-  type KeyboardEvent,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View
-} from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AppButton } from "@components/ui/AppButton";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import { DigiForceLogo } from "@components/ui/DigiForceLogo";
+import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { useAuth } from "@hooks/useAuth";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
@@ -28,78 +20,11 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-const KEYBOARD_FIELD_GAP = theme.spacing(3);
-
 export const LoginScreen: React.FC = () => {
   const { login, loading, loginError, clearLoginError } = useAuth();
   const { insets } = useLayoutInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
-  const passwordWrapRef = useRef<View>(null);
-  const scrollYRef = useRef(0);
-  const keyboardTopYRef = useRef(0);
-  const pendingPasswordScrollRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
-
-  const scrollPasswordByKeyboardOverlap = useCallback((keyboardTopY: number) => {
-    const measureAndScroll = () => {
-      passwordWrapRef.current?.measureInWindow((_x, fieldY, _w, fieldH) => {
-        const fieldBottom = fieldY + fieldH;
-        const visibleBottom = keyboardTopY - KEYBOARD_FIELD_GAP;
-        const overlap = fieldBottom - visibleBottom;
-
-        if (overlap <= 0) {
-          return;
-        }
-
-        scrollRef.current?.scrollTo({
-          y: scrollYRef.current + overlap,
-          animated: true
-        });
-      });
-    };
-
-    if (Platform.OS === "android") {
-      setTimeout(measureAndScroll, 50);
-      return;
-    }
-
-    requestAnimationFrame(measureAndScroll);
-  }, []);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-
-    const onKeyboardShow = (event: KeyboardEvent) => {
-      keyboardTopYRef.current = event.endCoordinates.screenY;
-      if (pendingPasswordScrollRef.current) {
-        scrollPasswordByKeyboardOverlap(event.endCoordinates.screenY);
-        pendingPasswordScrollRef.current = false;
-      }
-    };
-
-    const onKeyboardHide = () => {
-      keyboardTopYRef.current = 0;
-      pendingPasswordScrollRef.current = false;
-    };
-
-    const showSub = Keyboard.addListener(showEvent, onKeyboardShow);
-    const hideSub = Keyboard.addListener(hideEvent, onKeyboardHide);
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [scrollPasswordByKeyboardOverlap]);
-
-  const onPasswordFocus = useCallback(() => {
-    pendingPasswordScrollRef.current = true;
-    if (keyboardTopYRef.current > 0) {
-      scrollPasswordByKeyboardOverlap(keyboardTopYRef.current);
-      pendingPasswordScrollRef.current = false;
-    }
-  }, [scrollPasswordByKeyboardOverlap]);
 
   const {
     control,
@@ -132,52 +57,45 @@ export const LoginScreen: React.FC = () => {
   return (
     <ScreenLayout>
       <View style={styles.container}>
-        <ScrollView
-          ref={scrollRef}
+        <KeyboardAwareScrollView
           contentContainerStyle={[
             styles.scrollContent,
             { minHeight: minScrollHeight, paddingBottom: insets.bottom + theme.spacing(6) }
           ]}
-          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={event => {
-            scrollYRef.current = event.nativeEvent.contentOffset.y;
-          }}
         >
-        <View style={styles.card}>
-          <View style={styles.header}>
-            <DigiForceLogo size={48} label={APP_NAME} />
-            <Text style={styles.subtitle}>{APP_TAGLINE}</Text>
-          </View>
-
-          {loginError ? (
-            <View style={styles.errorBanner} accessibilityRole="alert">
-              <Text style={styles.errorBannerText}>{loginError}</Text>
+          <View style={styles.card}>
+            <View style={styles.header}>
+              <DigiForceLogo size={48} label={APP_NAME} />
+              <Text style={styles.subtitle}>{APP_TAGLINE}</Text>
             </View>
-          ) : null}
 
-          <Controller
-            control={control}
-            name="email"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <AppTextInput
-                label="Email"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                textContentType="username"
-                placeholder="you@company.com"
-                onBlur={onBlur}
-                onChangeText={onChange}
-                value={value}
-                error={errors.email?.message}
-              />
-            )}
-          />
+            {loginError ? (
+              <View style={styles.errorBanner} accessibilityRole="alert">
+                <Text style={styles.errorBannerText}>{loginError}</Text>
+              </View>
+            ) : null}
 
-          <View ref={passwordWrapRef} collapsable={false}>
+            <Controller
+              control={control}
+              name="email"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AppTextInput
+                  label="Email"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="username"
+                  placeholder="you@company.com"
+                  onBlur={onBlur}
+                  onChangeText={onChange}
+                  value={value}
+                  error={errors.email?.message}
+                />
+              )}
+            />
+
             <Controller
               control={control}
               name="password"
@@ -190,26 +108,24 @@ export const LoginScreen: React.FC = () => {
                   textContentType="password"
                   placeholder="••••••••"
                   onBlur={onBlur}
-                  onFocus={onPasswordFocus}
                   onChangeText={onChange}
                   value={value}
                   error={errors.password?.message}
                 />
               )}
             />
+
+            <AppButton
+              label={isBusy ? "Signing in..." : "Sign in"}
+              onPress={handleSubmit(onSubmit)}
+              loading={isBusy}
+            />
+
+            <Text style={styles.secureNote}>
+              Sign in with your DigiForce account credentials.
+            </Text>
           </View>
-
-          <AppButton
-            label={isBusy ? "Signing in..." : "Sign in"}
-            onPress={handleSubmit(onSubmit)}
-            loading={isBusy}
-          />
-
-          <Text style={styles.secureNote}>
-            Sign in with your DigiForce account credentials.
-          </Text>
-        </View>
-      </ScrollView>
+        </KeyboardAwareScrollView>
       </View>
     </ScreenLayout>
   );

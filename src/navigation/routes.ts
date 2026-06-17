@@ -1,0 +1,50 @@
+export type RootStackParamList = {
+  Auth: undefined;
+  Main: undefined;
+  PortalOverview: undefined;
+  SalesLeadsList: { stage?: string; assignedUserId?: string } | undefined;
+  LeadDetail: { leadId: string };
+  CreateLead: undefined;
+  ClientsList: undefined;
+  ClientDetail: { clientId: string };
+  CreateClient: undefined;
+  ClientFeedbackDashboard: undefined;
+  MarketingPortfolios: undefined;
+  PortfolioDetail: { portfolioId: string };
+  ApplicationsList: undefined;
+  ApplicationDetails: { applicationId: string };
+  JobsList: undefined;
+  JobDetail: { jobId: string };
+  CandidatesList: undefined;
+  CandidateDetail: { candidateId: string };
+  RecruitmentDashboard: undefined;
+  InterviewsList: undefined;
+  InterviewDetail: { interviewId: string };
+  LeaveManagement: undefined;
+  EmployeesList: undefined;
+  EmployeeDetail: { employeeId: string };
+  DesignationHierarchy: undefined;
+  InternOnboardingTeam: undefined;
+  LeaveReports: undefined;
+  AnalyticsSummary: undefined;
+  UserActivitySummary: undefined;
+  AttendanceScreen: undefined;
+  DailyTodoScreen: undefined;
+  MyLeavesScreen: undefined;
+  TasksList: undefined;
+  TimesheetsScreen: undefined;
+  MyReviewsScreen: undefined;
+  TeamReviewsScreen: undefined;
+  MyPointsScreen: undefined;
+  MyInternOnboarding: undefined;
+};
+
+export type MainTabParamList = {
+  HomeTab: undefined;
+  SalesTab: undefined;
+  WorkTab: undefined;
+  HrTab: undefined;
+  ProfileTab: undefined;
+};
+
+export type MobileStackRoute = keyof RootStackParamList;

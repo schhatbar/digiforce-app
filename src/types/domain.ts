@@ -121,6 +121,7 @@ export interface SalesLead {
   followUpAt?: string | null;
   owner?: SalesUserRef | null;
   executive?: SalesUserRef | null;
+  assignees?: SalesUserRef[];
   executiveName?: string;
   linkedClient?: LinkedClientRef | null;
   updatedAt?: string;

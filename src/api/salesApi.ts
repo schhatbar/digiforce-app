@@ -20,7 +20,19 @@ export interface KanbanData {
 export interface LeadsListParams {
   query?: string;
   ownerUserId?: string;
+  assignedUserId?: string;
   leadType?: LeadType;
+}
+
+export interface SalesPickerUser {
+  id: string;
+  name: string;
+  email?: string;
+}
+
+export interface SalesPickerClient {
+  id: string;
+  companyName: string;
 }
 
 function mapKanbanPayload(data: {
@@ -48,6 +60,7 @@ export async function getLeadsKanban(params?: LeadsListParams): Promise<KanbanDa
     params: {
       q: params?.query?.trim() || undefined,
       ownerUserId: params?.ownerUserId || undefined,
+      assignedUserId: params?.assignedUserId || undefined,
       leadType: params?.leadType || undefined
     }
   });
@@ -55,6 +68,31 @@ export async function getLeadsKanban(params?: LeadsListParams): Promise<KanbanDa
     response.data
   );
   return mapKanbanPayload(data);
+}
+
+export async function getSalesUserPicker(): Promise<SalesPickerUser[]> {
+  const response = await apiClient.get("/sales/users/picker");
+  const data = unwrapApiData<{ users?: unknown[] }>(response.data);
+  return (data.users ?? []).map(row => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: String(r._id ?? r.id),
+      name: String(r.name ?? r.email ?? "User"),
+      email: r.email != null ? String(r.email) : undefined
+    };
+  });
+}
+
+export async function getSalesClientPicker(): Promise<SalesPickerClient[]> {
+  const response = await apiClient.get("/sales/clients/picker");
+  const data = unwrapApiData<{ clients?: unknown[] }>(response.data);
+  return (data.clients ?? []).map(row => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: String(r._id ?? r.id),
+      companyName: String(r.companyName ?? "Client")
+    };
+  });
 }
 
 export interface CreateLeadInput {
@@ -70,6 +108,8 @@ export interface CreateLeadInput {
   stage?: SpancoStage;
   followUpAt?: string;
   meetingAt?: string;
+  assignedUserIds?: string[];
+  linkedClientId?: string;
 }
 
 export async function createLead(body: CreateLeadInput): Promise<SalesLead> {
@@ -91,6 +131,26 @@ export async function patchLead(
   const response = await apiClient.patch(`/sales/leads/${leadId}`, body);
   const data = unwrapApiData<{ lead: unknown }>(response.data);
   return mapApiLead(data.lead as Parameters<typeof mapApiLead>[0]);
+}
+
+export interface ConvertLeadInput {
+  companyName?: string;
+  contactPerson?: string;
+  email?: string;
+  phone?: string;
+}
+
+export async function convertLead(
+  leadId: string,
+  body?: ConvertLeadInput
+): Promise<{ clientId: string; lead: SalesLead }> {
+  const response = await apiClient.post(`/sales/leads/${leadId}/convert`, body ?? {});
+  const data = unwrapApiData<{ client: Record<string, unknown>; lead: unknown }>(response.data);
+  const clientId = String(data.client?._id ?? data.client?.id ?? "");
+  return {
+    clientId,
+    lead: mapApiLead(data.lead as Parameters<typeof mapApiLead>[0])
+  };
 }
 
 export async function listFollowUps(leadId: string): Promise<SalesFollowUp[]> {

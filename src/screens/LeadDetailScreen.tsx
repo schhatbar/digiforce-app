@@ -3,17 +3,17 @@ import {
   Alert,
   Linking,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View
 } from "react-native";
-import { useRoute, RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { AppCard } from "@components/ui/AppCard";
 import { AppButton } from "@components/ui/AppButton";
 import { AppTextInput } from "@components/ui/AppTextInput";
+import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { LeadStagePicker } from "@components/sales/LeadStagePicker";
@@ -24,6 +24,7 @@ import { FollowUpForm, type FollowUpFormSubmit } from "@components/sales/FollowU
 import { StageBadge } from "@components/sales/StageBadge";
 import {
   completeFollowUp,
+  convertLead,
   createFollowUp,
   getLeadsKanban,
   listFollowUps,
@@ -31,12 +32,13 @@ import {
   patchLeadStage
 } from "@api/salesApi";
 import { formatLeadDateTime } from "@config/salesSpanco";
-import { formatExecutiveDisplay } from "@utils/mapSales";
+import { formatAssigneesDisplay } from "@utils/mapSales";
 import { getStageColor } from "@theme/stageColors";
 import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
-import type { RootStackParamList } from "@navigation/AppNavigator";
+import type { RootStackParamList } from "@navigation/routes";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { SalesFollowUp, LeadType, SpancoStage } from "@types/domain";
 import { theme } from "@theme/theme";
 
@@ -48,6 +50,7 @@ function isCompleted(followUp: SalesFollowUp): boolean {
 
 export const LeadDetailScreen: React.FC = () => {
   const route = useRoute<LeadDetailRoute>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { leadId } = route.params;
   const queryClient = useQueryClient();
   const { canManageLeads, canCreateFollowUp, canCompleteFollowUp } = usePermissions();
@@ -133,6 +136,21 @@ export const LeadDetailScreen: React.FC = () => {
     }
   });
 
+  const convertMutation = useMutation({
+    mutationFn: () => convertLead(leadId),
+    onSuccess: result => {
+      invalidate();
+      Alert.alert("Converted", "Lead converted to client.", [
+        {
+          text: "View client",
+          onPress: () => navigation.navigate("ClientDetail", { clientId: result.clientId })
+        },
+        { text: "OK" }
+      ]);
+    },
+    onError: () => Alert.alert("Convert failed", "Could not convert lead to client.")
+  });
+
   const handleStageChange = useCallback(
     (stage: SpancoStage) => {
       if (!canManageLeads) return;
@@ -174,7 +192,7 @@ export const LeadDetailScreen: React.FC = () => {
 
   return (
     <ScreenLayout variant="content">
-      <ScrollView
+      <KeyboardAwareScrollView
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
       >
@@ -216,7 +234,7 @@ export const LeadDetailScreen: React.FC = () => {
           {lead.email ? <MetaRow icon="at-outline" label="Email" value={lead.email} /> : null}
           {lead.location ? <MetaRow icon="location-outline" label="Location" value={lead.location} /> : null}
           <MetaRow icon="person-outline" label="Owner" value={lead.owner?.name ?? "—"} />
-          <MetaRow icon="ribbon-outline" label="Executive" value={formatExecutiveDisplay(lead)} />
+          <MetaRow icon="ribbon-outline" label="Assignees" value={formatAssigneesDisplay(lead)} />
           {lead.followUpAt ? (
             <MetaRow
               icon="calendar-outline"
@@ -232,6 +250,18 @@ export const LeadDetailScreen: React.FC = () => {
             />
           ) : null}
         </View>
+        {canManageLeads && lead.status !== "converted" ? (
+          <AppButton
+            label={convertMutation.isPending ? "Converting..." : "Convert to client"}
+            onPress={() =>
+              Alert.alert("Convert lead", "Create a client from this lead?", [
+                { text: "Cancel", style: "cancel" },
+                { text: "Convert", onPress: () => convertMutation.mutate() }
+              ])
+            }
+            loading={convertMutation.isPending}
+          />
+        ) : null}
       </AppCard>
 
       <SegmentedTabs
@@ -336,7 +366,7 @@ export const LeadDetailScreen: React.FC = () => {
           )}
         </View>
       )}
-    </ScrollView>
+    </KeyboardAwareScrollView>
     </ScreenLayout>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,13 +9,17 @@ import { AppButton } from "@components/ui/AppButton";
 import { AppCard } from "@components/ui/AppCard";
 import { LeadStagePicker } from "@components/sales/LeadStagePicker";
 import { LeadTypePicker } from "@components/sales/LeadTypePicker";
+import { AssigneePicker } from "@components/sales/AssigneePicker";
+import { ClientPicker, type ClientLinkMode } from "@components/sales/ClientPicker";
+import { createClient } from "@api/clientsApi";
 import { createLead } from "@api/salesApi";
 import { DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
 import { getApiErrorMessage } from "@api/client";
-import type { RootStackParamList } from "@navigation/AppNavigator";
+import type { RootStackParamList } from "@navigation/routes";
 import type { LeadType, SpancoStage } from "@types/domain";
 import { theme } from "@theme/theme";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 
 export const CreateLeadScreen: React.FC = () => {
@@ -32,10 +36,24 @@ export const CreateLeadScreen: React.FC = () => {
   const [notes, setNotes] = useState("");
   const [stage, setStage] = useState<SpancoStage>("SUSPECT");
   const [leadType, setLeadType] = useState<LeadType>(DEFAULT_LEAD_TYPE);
+  const [assignedUserIds, setAssignedUserIds] = useState<string[]>([]);
+  const [clientMode, setClientMode] = useState<ClientLinkMode>("none");
+  const [linkedClientId, setLinkedClientId] = useState<string | null>(null);
+  const [newClientName, setNewClientName] = useState("");
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createLead({
+    mutationFn: async () => {
+      let clientId = linkedClientId ?? undefined;
+      if (clientMode === "create" && newClientName.trim()) {
+        const client = await createClient({
+          companyName: newClientName.trim(),
+          contactPerson: contactName.trim() || undefined,
+          phone: phone.trim() || undefined,
+          email: email.trim() || undefined
+        });
+        clientId = client.id;
+      }
+      return createLead({
         companyName: companyName.trim(),
         contactName: contactName.trim() || undefined,
         phone: phone.trim(),
@@ -44,8 +62,11 @@ export const CreateLeadScreen: React.FC = () => {
         productPitch: productPitch.trim() || undefined,
         notes: notes.trim() || undefined,
         leadType,
-        stage
-      }),
+        stage,
+        assignedUserIds: assignedUserIds.length > 0 ? assignedUserIds : undefined,
+        linkedClientId: clientMode === "link" ? clientId : clientMode === "create" ? clientId : undefined
+      });
+    },
     onSuccess: lead => {
       void queryClient.invalidateQueries({ queryKey: ["sales-leads"] });
       navigation.replace("LeadDetail", { leadId: lead.id });
@@ -70,7 +91,7 @@ export const CreateLeadScreen: React.FC = () => {
 
   return (
     <ScreenLayout variant="content">
-      <ScrollView
+      <KeyboardAwareScrollView
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
       >
@@ -114,6 +135,15 @@ export const CreateLeadScreen: React.FC = () => {
 
       <Text style={styles.sectionTitle}>Pipeline</Text>
       <AppCard>
+        <AssigneePicker selectedIds={assignedUserIds} onChange={setAssignedUserIds} />
+        <ClientPicker
+          mode={clientMode}
+          onModeChange={setClientMode}
+          linkedClientId={linkedClientId}
+          onLinkedClientChange={setLinkedClientId}
+          createCompanyName={newClientName}
+          onCreateCompanyNameChange={setNewClientName}
+        />
         <LeadTypePicker value={leadType} onSelect={setLeadType} />
         <LeadStagePicker value={stage} onSelect={setStage} />
         <AppTextInput
@@ -132,7 +162,7 @@ export const CreateLeadScreen: React.FC = () => {
           loading={createMutation.isPending}
         />
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
     </ScreenLayout>
   );
 };

@@ -1,5 +1,5 @@
 {
-    "name": "hr-review-app",
+    "name": "digiforce-app",
     "version": "1.0.0",
     "private": true,
     "main": "node_modules/expo/AppEntry.js",
@@ -12,15 +12,16 @@
         "web": "expo start --web --port 8082",
         "test": "jest",
         "lint": "eslint . --ext .ts,.tsx",
-        "build:apk": "python ../scripts/build_hr_review_apk.py",
-        "build:apk:local": "python ../scripts/build_hr_review_apk.py --local",
-        "build:apk:debug": "python ../scripts/build_hr_review_apk.py --local --debug",
-        "build:apk:eas": "python ../scripts/build_hr_review_apk.py --eas",
-        "postinstall": "python ../scripts/ensure_hr_review_babel_deps.py && python ../scripts/ensure_hr_review_assets.py"
+        "build:apk": "python ../scripts/build_digiforce_app_apk.py",
+        "build:apk:local": "python ../scripts/build_digiforce_app_apk.py --local",
+        "build:apk:debug": "python ../scripts/build_digiforce_app_apk.py --local --debug",
+        "build:apk:eas": "python ../scripts/build_digiforce_app_apk.py --eas",
+        "postinstall": "python ../scripts/ensure_digiforce_app_babel_deps.py && python ../scripts/ensure_digiforce_app_assets.py"
     },
     "dependencies": {
         "@expo/vector-icons": "~15.0.3",
         "@hookform/resolvers": "^3.9.0",
+        "@react-native-community/datetimepicker": "^8.4.4",
         "@react-navigation/bottom-tabs": "^7.0.0",
         "@react-navigation/native": "^7.0.0",
         "@react-navigation/native-stack": "^7.0.0",

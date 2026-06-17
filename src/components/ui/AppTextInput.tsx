@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -6,27 +6,43 @@ import {
   TextInputProps,
   View
 } from "react-native";
+import { useKeyboardAwareScrollContext } from "@components/ui/KeyboardAwareScrollView";
 import { theme } from "@theme/theme";
 
 interface AppTextInputProps extends TextInputProps {
   label: string;
   error?: string;
+  /** When false, skips auto-scroll even inside KeyboardAwareScrollView. */
+  keyboardAware?: boolean;
 }
 
 export const AppTextInput: React.FC<AppTextInputProps> = ({
   label,
   error,
+  keyboardAware = true,
+  onFocus,
   ...rest
 }) => {
+  const wrapRef = useRef<View>(null);
+  const keyboardScroll = useKeyboardAwareScrollContext();
+
+  const handleFocus: NonNullable<TextInputProps["onFocus"]> = event => {
+    if (keyboardAware && keyboardScroll != null) {
+      keyboardScroll.onFieldFocus(wrapRef.current);
+    }
+    onFocus?.(event);
+  };
+
   return (
-    <View style={styles.container}>
+    <View ref={wrapRef} style={styles.container} collapsable={false}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        style={[styles.input, error && styles.inputError]}
+        style={[styles.input, error != null && styles.inputError]}
         placeholderTextColor={theme.colors.textSecondary}
+        onFocus={handleFocus}
         {...rest}
       />
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error != null ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 };

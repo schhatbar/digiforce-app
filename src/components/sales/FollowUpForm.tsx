@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppButton } from "@components/ui/AppButton";
+import { AppDatePicker } from "@components/ui/AppDatePicker";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import { AppCard } from "@components/ui/AppCard";
 import { FOLLOW_UP_TYPES } from "@config/salesSpanco";
@@ -24,10 +25,13 @@ function addDays(base: Date, days: number): Date {
   return d;
 }
 
-function toIsoFromPreset(preset: DuePreset, customDate: string): string {
-  if (preset === "custom" && customDate.trim()) {
-    const parsed = new Date(customDate.trim());
-    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+function toIsoFromPreset(preset: DuePreset, customDate: Date | null): string {
+  if (preset === "custom" && customDate != null) {
+    const parsed = new Date(customDate);
+    parsed.setHours(10, 0, 0, 0);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString();
+    }
   }
   const match = DUE_PRESETS.find(p => p.id === preset);
   const days = match?.days ?? 0;
@@ -53,7 +57,7 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
   const [followUpType, setFollowUpType] = useState<FollowUpType>("call");
   const [notes, setNotes] = useState("");
   const [duePreset, setDuePreset] = useState<DuePreset>("today");
-  const [customDate, setCustomDate] = useState("");
+  const [customDate, setCustomDate] = useState<Date | null>(null);
   const [successCount, setSuccessCount] = useState(0);
 
   const duePreview = useMemo(
@@ -64,7 +68,7 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
   const resetForm = () => {
     setNotes("");
     setDuePreset("today");
-    setCustomDate("");
+    setCustomDate(null);
   };
 
   const handleSubmit = async (completeImmediately: boolean) => {
@@ -137,11 +141,11 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
       </View>
 
       {duePreset === "custom" ? (
-        <AppTextInput
-          label="Custom date (YYYY-MM-DD)"
+        <AppDatePicker
+          label="Custom date"
           value={customDate}
-          onChangeText={setCustomDate}
-          placeholder="2026-06-10"
+          onChange={setCustomDate}
+          minimumDate={new Date()}
         />
       ) : (
         <Text style={styles.duePreview}>Scheduled for: {duePreview}</Text>
