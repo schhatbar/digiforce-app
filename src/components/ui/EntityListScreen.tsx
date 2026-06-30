@@ -8,11 +8,13 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { EmptyState } from "@components/ui/EmptyState";
+import { ErrorState } from "@components/ui/ErrorState";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
-import { Ionicons } from "@expo/vector-icons";
+import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { SimpleListRow } from "@components/ui/SimpleListRow";
-import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { useNavigationBottomPadding } from "@hooks/useLayoutInsets";
+import type { ScrollBottomMode } from "@hooks/useLayoutInsets";
 import { theme } from "@theme/theme";
 
 export interface SimpleListItem {
@@ -20,6 +22,7 @@ export interface SimpleListItem {
   title: string;
   subtitle?: string;
   meta?: string;
+  status?: unknown;
 }
 
 interface EntityListScreenProps {
@@ -28,7 +31,10 @@ interface EntityListScreenProps {
   icon?: string;
   items: SimpleListItem[];
   isLoading: boolean;
-  isRefetching: boolean;
+  isRefetching?: boolean;
+  isError?: boolean;
+  errorMessage?: string;
+  onRetry?: () => void;
   onRefresh: () => void;
   onPressItem: (id: string) => void;
   emptyTitle?: string;
@@ -37,6 +43,10 @@ interface EntityListScreenProps {
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   headerExtra?: React.ReactNode;
+  /** Reserve space for a floating action button above the bottom edge. */
+  hasFab?: boolean;
+  bottomMode?: ScrollBottomMode;
+  bottomExtra?: number;
 }
 
 export const EntityListScreen: React.FC<EntityListScreenProps> = ({
@@ -45,7 +55,10 @@ export const EntityListScreen: React.FC<EntityListScreenProps> = ({
   icon,
   items,
   isLoading,
-  isRefetching,
+  isRefetching = false,
+  isError,
+  errorMessage,
+  onRetry,
   onRefresh,
   onPressItem,
   emptyTitle = "Nothing here yet",
@@ -53,14 +66,32 @@ export const EntityListScreen: React.FC<EntityListScreenProps> = ({
   searchValue,
   onSearchChange,
   searchPlaceholder = "Search...",
-  headerExtra
+  headerExtra,
+  hasFab = false,
+  bottomMode,
+  bottomExtra = 0
 }) => {
-  const { listBottomPadding } = useLayoutInsets();
+  const listBottomPadding = useNavigationBottomPadding({
+    fab: hasFab,
+    extra: bottomExtra,
+    mode: bottomMode
+  });
 
   if (isLoading && items.length === 0) {
     return (
-      <ScreenLayout>
+      <ScreenLayout edges={["top", "left", "right"]}>
         <LoadingSpinner />
+      </ScreenLayout>
+    );
+  }
+
+  if (isError && items.length === 0) {
+    return (
+      <ScreenLayout edges={["top", "left", "right"]}>
+        <ErrorState
+          message={errorMessage}
+          onRetry={onRetry ?? onRefresh}
+        />
       </ScreenLayout>
     );
   }
@@ -102,6 +133,7 @@ export const EntityListScreen: React.FC<EntityListScreenProps> = ({
               title={item.title}
               subtitle={item.subtitle}
               meta={item.meta}
+              status={item.status}
               onPress={() => onPressItem(item.id)}
             />
           )}

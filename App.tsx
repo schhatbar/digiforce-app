@@ -6,6 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 
 import { AppNavigator } from "@navigation/AppNavigator";
+import { navigationRef } from "@navigation/navigationRef";
+import { AppToastHost } from "@components/ui/AppToast";
+import { PushNotificationRegistrar } from "@components/PushNotificationRegistrar";
+import { LoadingOverlayProvider } from "@components/ui/LoadingOverlay";
 import { AuthProvider } from "@hooks/useAuth";
 import { theme } from "@theme/theme";
 
@@ -16,10 +20,14 @@ export default function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <NavigationContainer theme={theme.navigationTheme}>
-            <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
-            <AppNavigator />
-          </NavigationContainer>
+          <LoadingOverlayProvider>
+            <NavigationContainer ref={navigationRef} theme={theme.navigationTheme}>
+              <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
+              <PushNotificationRegistrar />
+              <AppNavigator />
+            </NavigationContainer>
+            <AppToastHost />
+          </LoadingOverlayProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

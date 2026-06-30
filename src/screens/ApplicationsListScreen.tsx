@@ -1,16 +1,17 @@
 import React, { useCallback, useState } from "react";
 import {
-  FlatList,
   RefreshControl,
   StyleSheet,
   View
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ApplicationListItem } from "@components/ApplicationListItem";
 import { FilterBar } from "@components/FilterBar";
 import { EmptyState } from "@components/ui/EmptyState";
+import { ErrorState } from "@components/ui/ErrorState";
+import { ScreenFlatList } from "@components/ui/ScreenFlatList";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
@@ -18,6 +19,7 @@ import {
   listApplications,
   type ApplicationsFilters
 } from "@api/applicationsApi";
+import { getApiErrorMessage } from "@api/client";
 import type { RootStackParamList } from "@navigation/routes";
 import { theme } from "@theme/theme";
 
@@ -31,14 +33,17 @@ const STATUS_OPTIONS = [
 export const ApplicationsListScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, "ApplicationsList">>();
+  const jobIdFilter = route.params?.jobId;
   const [page] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
   const filters: ApplicationsFilters = {
-    status: statusFilter ?? undefined
+    status: statusFilter ?? undefined,
+    jobId: jobIdFilter
   };
 
-  const { data, isLoading, isRefetching, refetch } = useQuery({
+  const { data, isLoading, isRefetching, isError, error, refetch } = useQuery({
     queryKey: ["applications", page, filters],
     queryFn: () => listApplications(page, PAGE_SIZE, filters)
   });
@@ -50,10 +55,21 @@ export const ApplicationsListScreen: React.FC = () => {
     [navigation]
   );
 
-  if (isLoading && (data?.data == null || data.data.length === 0)) {
+  if (isLoading && (data?.data == null || (data?.data?.length ?? 0) === 0)) {
     return (
       <ScreenLayout>
         <LoadingSpinner />
+      </ScreenLayout>
+    );
+  }
+
+  if (isError && (data?.data == null || (data?.data?.length ?? 0) === 0)) {
+    return (
+      <ScreenLayout>
+        <ErrorState
+          message={getApiErrorMessage(error, "Could not load applications.")}
+          onRetry={() => void refetch()}
+        />
       </ScreenLayout>
     );
   }
@@ -72,7 +88,7 @@ export const ApplicationsListScreen: React.FC = () => {
             onSelect={setStatusFilter}
           />
         </View>
-        <FlatList
+        <ScreenFlatList
           data={applications}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
@@ -108,8 +124,7 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing(2)
   },
   list: {
-    padding: theme.spacing(3),
-    paddingBottom: theme.spacing(6)
+    padding: theme.spacing(3)
   },
   emptyList: {
     flexGrow: 1,

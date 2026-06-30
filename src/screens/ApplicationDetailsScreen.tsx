@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { ScrollView, StyleSheet, Text, View, Linking } from "react-native";
+import { StyleSheet, Text, View, Linking } from "react-native";
 import { useRoute, RouteProp } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppCard } from "@components/ui/AppCard";
@@ -10,8 +10,8 @@ import { ApplicationStatusPicker } from "@components/ApplicationStatusPicker";
 import { getApplicationById, updateApplicationStatus } from "@api/applicationsApi";
 import type { RootStackParamList } from "@navigation/routes";
 import type { ApplicationStage } from "@types/domain";
+import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
-import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { theme } from "@theme/theme";
 
@@ -21,7 +21,6 @@ export const ApplicationDetailsScreen: React.FC = () => {
   const route = useRoute<DetailsRoute>();
   const { applicationId } = route.params;
   const queryClient = useQueryClient();
-  const { insets } = useLayoutInsets();
 
   const { data: application, isLoading } = useQuery({
     queryKey: ["application", applicationId],
@@ -62,9 +61,9 @@ export const ApplicationDetailsScreen: React.FC = () => {
 
   return (
     <ScreenLayout variant="content">
-      <ScrollView
+      <ScreenScrollView
         style={styles.container}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         <AppCard>
@@ -111,7 +110,7 @@ export const ApplicationDetailsScreen: React.FC = () => {
             <Text style={styles.body}>Current company: {candidate.currentCompany}</Text>
           ) : null}
         </AppCard>
-      </ScrollView>
+      </ScreenScrollView>
     </ScreenLayout>
   );
 };

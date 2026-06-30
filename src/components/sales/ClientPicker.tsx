@@ -14,6 +14,7 @@ interface ClientPickerProps {
   onLinkedClientChange: (id: string | null) => void;
   createCompanyName: string;
   onCreateCompanyNameChange: (value: string) => void;
+  embedded?: boolean;
 }
 
 export const ClientPicker: React.FC<ClientPickerProps> = ({
@@ -22,7 +23,8 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
   linkedClientId,
   onLinkedClientChange,
   createCompanyName,
-  onCreateCompanyNameChange
+  onCreateCompanyNameChange,
+  embedded = false
 }) => {
   const { data: clients = [] } = useQuery({
     queryKey: ["sales-client-picker"],
@@ -31,7 +33,7 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
   });
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, embedded && styles.wrapEmbedded]}>
       <Text style={styles.label}>Client link</Text>
       <View style={styles.modeRow}>
         {(["none", "link", "create"] as ClientLinkMode[]).map(option => (
@@ -47,7 +49,7 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
         ))}
       </View>
       {mode === "link" ? (
-        <View>
+        <View style={styles.clientList}>
           {clients.map(client => {
             const selected = linkedClientId === client.id;
             return (
@@ -56,7 +58,9 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
                 onPress={() => onLinkedClientChange(client.id)}
                 style={[styles.clientRow, selected && styles.clientRowSelected]}
               >
-                <Text style={styles.clientName}>{client.companyName}</Text>
+                <Text style={[styles.clientName, selected && styles.clientNameSelected]}>
+                  {client.companyName}
+                </Text>
               </Pressable>
             );
           })}
@@ -67,6 +71,7 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
           label="New client company name"
           value={createCompanyName}
           onChangeText={onCreateCompanyNameChange}
+          stacked
         />
       ) : null}
     </View>
@@ -77,24 +82,28 @@ const styles = StyleSheet.create({
   wrap: {
     marginBottom: theme.spacing(2)
   },
+  wrapEmbedded: {
+    marginBottom: 0
+  },
   label: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "500",
     color: theme.colors.text,
-    marginBottom: theme.spacing(1)
+    marginBottom: theme.spacing(2)
   },
   modeRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: theme.spacing(1),
+    gap: theme.spacing(2),
     marginBottom: theme.spacing(2)
   },
   modeChip: {
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1),
-    borderRadius: 8,
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2),
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: theme.colors.border
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface
   },
   modeChipActive: {
     backgroundColor: theme.colors.primary,
@@ -102,25 +111,33 @@ const styles = StyleSheet.create({
   },
   modeText: {
     fontSize: 13,
-    color: theme.colors.text
+    fontWeight: "600",
+    color: theme.colors.textSecondary
   },
   modeTextActive: {
-    color: "#fff",
-    fontWeight: "600"
+    color: "#fff"
+  },
+  clientList: {
+    gap: theme.spacing(2)
   },
   clientRow: {
-    padding: theme.spacing(2),
-    borderRadius: 8,
+    paddingVertical: theme.spacing(2.5),
+    paddingHorizontal: theme.spacing(3),
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    marginBottom: theme.spacing(1)
+    backgroundColor: theme.colors.surface
   },
   clientRowSelected: {
     borderColor: theme.colors.primary,
-    backgroundColor: `${theme.colors.primary}10`
+    backgroundColor: theme.colors.primaryLight
   },
   clientName: {
     fontSize: 15,
     color: theme.colors.text
+  },
+  clientNameSelected: {
+    fontWeight: "700",
+    color: theme.colors.primaryDark
   }
 });

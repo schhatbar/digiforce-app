@@ -19,6 +19,13 @@ export const SALES_HUB_ITEMS: HubMenuItem[] = [
     route: "SalesLeadsList"
   },
   {
+    id: "sales-proposals",
+    label: "Proposals",
+    permissions: ["sales.proposals.view", "sales.proposals.create"],
+    icon: "document-text-outline",
+    route: "ProposalsList"
+  },
+  {
     id: "clients",
     label: "Clients",
     permissions: ["clients.view", "clients.viewAll"],
@@ -88,6 +95,13 @@ export const HR_HUB_ITEMS: HubMenuItem[] = [
     ],
     icon: "calendar-number-outline",
     route: "LeaveManagement"
+  },
+  {
+    id: "my-payslips",
+    label: "My Payslips",
+    permission: "payroll.payslips.view.mine",
+    icon: "cash-outline",
+    route: "MyPayslipsScreen"
   },
   {
     id: "employees",

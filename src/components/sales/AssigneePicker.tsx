@@ -8,16 +8,18 @@ interface AssigneePickerProps {
   label?: string;
   selectedIds: string[];
   onChange: (ids: string[]) => void;
+  embedded?: boolean;
 }
 
 export const AssigneePicker: React.FC<AssigneePickerProps> = ({
   label = "Assignees",
   selectedIds,
-  onChange
+  onChange,
+  embedded = false
 }) => {
   const { data: users = [] } = useQuery({
-    queryKey: ["sales-user-picker"],
-    queryFn: getSalesUserPicker
+    queryKey: ["sales-user-picker", selectedIds],
+    queryFn: () => getSalesUserPicker({ salesOnly: true, includeIds: selectedIds })
   });
 
   const toggle = (user: SalesPickerUser) => {
@@ -29,22 +31,24 @@ export const AssigneePicker: React.FC<AssigneePickerProps> = ({
   };
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, embedded && styles.wrapEmbedded]}>
       <Text style={styles.label}>{label}</Text>
-      {users.map(user => {
-        const selected = selectedIds.includes(user.id);
-        return (
-          <Pressable
-            key={user.id}
-            onPress={() => toggle(user)}
-            style={[styles.chip, selected && styles.chipSelected]}
-          >
-            <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-              {user.name}
-            </Text>
-          </Pressable>
-        );
-      })}
+      <View style={styles.chipRow}>
+        {users.map(user => {
+          const selected = selectedIds.includes(user.id);
+          return (
+            <Pressable
+              key={user.id}
+              onPress={() => toggle(user)}
+              style={[styles.chip, selected && styles.chipSelected]}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                {user.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 };
@@ -53,21 +57,27 @@ const styles = StyleSheet.create({
   wrap: {
     marginBottom: theme.spacing(2)
   },
+  wrapEmbedded: {
+    marginBottom: 0
+  },
   label: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "500",
     color: theme.colors.text,
-    marginBottom: theme.spacing(1)
+    marginBottom: theme.spacing(2)
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: theme.spacing(2)
   },
   chip: {
-    alignSelf: "flex-start",
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1),
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2),
     borderRadius: 999,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    marginBottom: theme.spacing(1),
-    marginRight: theme.spacing(1)
+    backgroundColor: theme.colors.surface
   },
   chipSelected: {
     backgroundColor: theme.colors.primary,
@@ -75,10 +85,10 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 14,
-    color: theme.colors.text
+    fontWeight: "600",
+    color: theme.colors.textSecondary
   },
   chipTextSelected: {
-    color: "#fff",
-    fontWeight: "600"
+    color: "#fff"
   }
 });

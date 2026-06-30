@@ -14,12 +14,18 @@ interface AppTextInputProps extends TextInputProps {
   error?: string;
   /** When false, skips auto-scroll even inside KeyboardAwareScrollView. */
   keyboardAware?: boolean;
+  /** Use inside FormFieldStack — parent gap handles spacing. */
+  stacked?: boolean;
 }
 
 export const AppTextInput: React.FC<AppTextInputProps> = ({
   label,
   error,
   keyboardAware = true,
+  stacked = false,
+  multiline = false,
+  numberOfLines,
+  style,
   onFocus,
   ...rest
 }) => {
@@ -28,17 +34,29 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
 
   const handleFocus: NonNullable<TextInputProps["onFocus"]> = event => {
     if (keyboardAware && keyboardScroll != null) {
-      keyboardScroll.onFieldFocus(wrapRef.current);
+      keyboardScroll.onFieldFocus(wrapRef.current, { multiline });
     }
     onFocus?.(event);
   };
 
   return (
-    <View ref={wrapRef} style={styles.container} collapsable={false}>
+    <View
+      ref={wrapRef}
+      style={[styles.container, stacked && styles.containerStacked]}
+      collapsable={false}
+    >
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        style={[styles.input, error != null && styles.inputError]}
+        style={[
+          styles.input,
+          multiline && styles.inputMultiline,
+          error != null && styles.inputError,
+          style
+        ]}
         placeholderTextColor={theme.colors.textSecondary}
+        multiline={multiline}
+        numberOfLines={multiline ? (numberOfLines ?? 5) : numberOfLines}
+        textAlignVertical={multiline ? "top" : rest.textAlignVertical}
         onFocus={handleFocus}
         {...rest}
       />
@@ -49,10 +67,13 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: theme.spacing(3)
+    marginBottom: theme.spacing(4)
+  },
+  containerStacked: {
+    marginBottom: 0
   },
   label: {
-    marginBottom: theme.spacing(1),
+    marginBottom: theme.spacing(2),
     color: theme.colors.text,
     fontWeight: "500",
     fontSize: 14
@@ -62,10 +83,15 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: 8,
     paddingHorizontal: theme.spacing(3),
-    paddingVertical: theme.spacing(2),
+    paddingVertical: theme.spacing(3),
     fontSize: 16,
     color: theme.colors.text,
     backgroundColor: theme.colors.surface
+  },
+  inputMultiline: {
+    minHeight: 132,
+    paddingTop: theme.spacing(3),
+    lineHeight: 22
   },
   inputError: {
     borderColor: theme.colors.error
@@ -76,4 +102,3 @@ const styles = StyleSheet.create({
     fontSize: 12
   }
 });
-

@@ -58,10 +58,7 @@ export const LoginScreen: React.FC = () => {
     <ScreenLayout>
       <View style={styles.container}>
         <KeyboardAwareScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { minHeight: minScrollHeight, paddingBottom: insets.bottom + theme.spacing(6) }
-          ]}
+          contentContainerStyle={[styles.scrollContent, { minHeight: minScrollHeight }]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>

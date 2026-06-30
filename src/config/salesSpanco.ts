@@ -6,7 +6,8 @@ export const SPANCO_STAGES: SpancoStage[] = [
   "APPROACH",
   "NEGOTIATION",
   "CLOSURE",
-  "ORDER"
+  "ORDER_WON",
+  "ORDER_LOST"
 ];
 
 export const STAGE_LABELS: Record<SpancoStage, string> = {
@@ -15,7 +16,8 @@ export const STAGE_LABELS: Record<SpancoStage, string> = {
   APPROACH: "Approach",
   NEGOTIATION: "Negotiation",
   CLOSURE: "Closure",
-  ORDER: "Order"
+  ORDER_WON: "Order-Won",
+  ORDER_LOST: "Order-Lost"
 };
 
 export const FOLLOW_UP_TYPES = [

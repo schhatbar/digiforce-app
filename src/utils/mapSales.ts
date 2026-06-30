@@ -1,5 +1,6 @@
 import type {
   LinkedClientRef,
+  MeetingMode,
   SalesFollowUp,
   SalesLead,
   SalesUserRef,
@@ -37,6 +38,12 @@ type RawLead = {
   callingFeedback?: string;
   meetingAt?: string | null;
   followUpAt?: string | null;
+  firstCallAt?: string | null;
+  createdFromTimestamp?: string | null;
+  companyWebsite?: string;
+  briefSummary?: string;
+  meetingOutcome?: string;
+  meetingMode?: string | null;
   executiveName?: string;
   assignedUserIds?: RawUserRef[] | string[] | null;
   ownerUserId?: RawUserRef | string | null;
@@ -91,9 +98,18 @@ function normalizeStage(stage: string | undefined): SpancoStage {
   const s = String(stage ?? "SUSPECT")
     .trim()
     .toUpperCase();
-  const normalized = s === "ANALYSIS" ? "APPROACH" : s;
-  return SPANCO_STAGES.includes(normalized as SpancoStage)
-    ? (normalized as SpancoStage)
+  const legacyMap: Record<string, SpancoStage> = {
+    ANALYSIS: "APPROACH",
+    ORDER: "ORDER_WON",
+    NEW_LEAD: "SUSPECT",
+    CONTACTED: "PROSPECT",
+    QUALIFIED: "APPROACH",
+    PROPOSAL_SENT: "NEGOTIATION",
+    LOST: "ORDER_LOST"
+  };
+  const mapped = legacyMap[s] ?? s;
+  return SPANCO_STAGES.includes(mapped as SpancoStage)
+    ? (mapped as SpancoStage)
     : "SUSPECT";
 }
 
@@ -129,6 +145,15 @@ export function mapApiLead(raw: RawLead): SalesLead {
     callingFeedback: raw.callingFeedback ?? "",
     meetingAt: raw.meetingAt ?? null,
     followUpAt: raw.followUpAt ?? null,
+    firstCallAt: raw.firstCallAt ?? null,
+    createdFromTimestamp: raw.createdFromTimestamp ?? null,
+    companyWebsite: raw.companyWebsite ?? "",
+    briefSummary: raw.briefSummary ?? "",
+    meetingOutcome: raw.meetingOutcome ?? "",
+    meetingMode:
+      raw.meetingMode === "in_person" || raw.meetingMode === "online"
+        ? (raw.meetingMode as MeetingMode)
+        : null,
     owner: mapUserRef(raw.ownerUserId),
     executive: mapUserRef(raw.executiveUserId),
     assignees: mapUserRefs(raw.assignedUserIds),

@@ -1,4 +1,5 @@
 import type { Application, ApplicationStage, Candidate, Job, Tag, User } from "@types/domain";
+import { displayRef } from "@utils/displayValue";
 
 type RawUser = {
   _id?: string;
@@ -60,7 +61,7 @@ function mapJob(raw: Record<string, unknown> | undefined): Job {
   return {
     id: String(id ?? ""),
     title: String(raw?.title ?? "Job"),
-    department: String(raw?.department ?? ""),
+    department: displayRef(raw?.department) ?? "",
     location: raw?.location != null ? String(raw.location) : null
   };
 }

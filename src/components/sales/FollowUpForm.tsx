@@ -5,9 +5,13 @@ import { AppButton } from "@components/ui/AppButton";
 import { AppDatePicker } from "@components/ui/AppDatePicker";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import { AppCard } from "@components/ui/AppCard";
+import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
+import { LeadStagePicker } from "@components/sales/LeadStagePicker";
+import { StageBadge } from "@components/sales/StageBadge";
+import { DEFAULT_LEAD_TYPE, LEAD_TYPES } from "@config/salesLeadTypes";
 import { FOLLOW_UP_TYPES } from "@config/salesSpanco";
 import { theme } from "@theme/theme";
-import type { FollowUpType } from "@types/domain";
+import type { FollowUpType, LeadType, SpancoStage } from "@types/domain";
 
 type DuePreset = "today" | "tomorrow" | "3days" | "week" | "custom";
 
@@ -40,6 +44,8 @@ function toIsoFromPreset(preset: DuePreset, customDate: Date | null): string {
 
 export interface FollowUpFormSubmit {
   type: FollowUpType;
+  leadType: LeadType;
+  stage: SpancoStage;
   notes?: string;
   dueAt: string;
   completeImmediately: boolean;
@@ -48,17 +54,35 @@ export interface FollowUpFormSubmit {
 interface FollowUpFormProps {
   onSubmit: (payload: FollowUpFormSubmit) => Promise<void>;
   isSubmitting?: boolean;
+  leadType: LeadType;
+  stage: SpancoStage;
+  canEditLeadType?: boolean;
+  canEditStage?: boolean;
 }
 
 export const FollowUpForm: React.FC<FollowUpFormProps> = ({
   onSubmit,
-  isSubmitting = false
+  isSubmitting = false,
+  leadType: leadTypeProp,
+  stage: stageProp,
+  canEditLeadType = false,
+  canEditStage = false
 }) => {
   const [followUpType, setFollowUpType] = useState<FollowUpType>("call");
+  const [leadType, setLeadType] = useState<LeadType>(leadTypeProp ?? DEFAULT_LEAD_TYPE);
+  const [stage, setStage] = useState<SpancoStage>(stageProp);
   const [notes, setNotes] = useState("");
   const [duePreset, setDuePreset] = useState<DuePreset>("today");
   const [customDate, setCustomDate] = useState<Date | null>(null);
   const [successCount, setSuccessCount] = useState(0);
+
+  React.useEffect(() => {
+    setLeadType(leadTypeProp ?? DEFAULT_LEAD_TYPE);
+  }, [leadTypeProp]);
+
+  React.useEffect(() => {
+    setStage(stageProp);
+  }, [stageProp]);
 
   const duePreview = useMemo(
     () => new Date(toIsoFromPreset(duePreset, customDate)).toLocaleString(),
@@ -69,11 +93,15 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
     setNotes("");
     setDuePreset("today");
     setCustomDate(null);
+    setLeadType(leadTypeProp ?? DEFAULT_LEAD_TYPE);
+    setStage(stageProp);
   };
 
   const handleSubmit = async (completeImmediately: boolean) => {
     await onSubmit({
       type: followUpType,
+      leadType,
+      stage,
       notes: notes.trim() || undefined,
       dueAt: toIsoFromPreset(duePreset, customDate),
       completeImmediately
@@ -90,7 +118,51 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
       </View>
       <Text style={styles.hint}>Add as many follow-ups as you need — each one is saved separately.</Text>
 
-      <Text style={styles.label}>Type</Text>
+      {canEditLeadType || canEditStage ? (
+        <>
+          <Text style={styles.label}>Lead type</Text>
+          {canEditLeadType ? (
+            <View style={styles.typeRow}>
+              {LEAD_TYPES.map(type => (
+                <Pressable
+                  key={type.code}
+                  style={[styles.typeChip, leadType === type.code && styles.typeChipActive]}
+                  onPress={() => setLeadType(type.code)}
+                >
+                  <Text
+                    style={[
+                      styles.typeChipText,
+                      leadType === type.code && styles.typeChipTextActive
+                    ]}
+                  >
+                    {type.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.readonlyLeadType}>
+              <LeadTypeBadge type={leadType} />
+            </View>
+          )}
+
+          {canEditStage ? (
+            <LeadStagePicker
+              label="Stage"
+              value={stage}
+              onSelect={setStage}
+              disabled={isSubmitting}
+            />
+          ) : (
+            <View style={styles.readonlyField}>
+              <Text style={styles.label}>Stage</Text>
+              <StageBadge stage={stage} />
+            </View>
+          )}
+        </>
+      ) : null}
+
+      <Text style={styles.label}>Follow-up type</Text>
       <View style={styles.typeRow}>
         {FOLLOW_UP_TYPES.map(type => (
           <Pressable
@@ -190,6 +262,8 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
 const styles = StyleSheet.create({
   card: {
     marginBottom: theme.spacing(3),
+    paddingVertical: theme.spacing(4),
+    paddingHorizontal: theme.spacing(4),
     borderColor: theme.colors.primaryLight,
     backgroundColor: "#FAFFFE"
   },
@@ -197,7 +271,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing(2),
-    marginBottom: theme.spacing(1)
+    marginBottom: theme.spacing(2)
   },
   title: {
     fontSize: 17,
@@ -207,27 +281,27 @@ const styles = StyleSheet.create({
   hint: {
     fontSize: 13,
     color: theme.colors.textSecondary,
-    marginBottom: theme.spacing(3),
-    lineHeight: 18
+    marginBottom: theme.spacing(4),
+    lineHeight: 20
   },
   label: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     color: theme.colors.textSecondary,
-    marginBottom: theme.spacing(1)
+    marginBottom: theme.spacing(2)
   },
   typeRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: theme.spacing(2),
-    marginBottom: theme.spacing(3)
+    marginBottom: theme.spacing(4)
   },
   typeChip: {
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: 999,
     paddingHorizontal: theme.spacing(3),
-    paddingVertical: theme.spacing(2),
+    paddingVertical: theme.spacing(3),
     backgroundColor: theme.colors.surface
   },
   typeChipActive: {
@@ -246,12 +320,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.primaryDark,
     fontWeight: "500",
-    marginBottom: theme.spacing(3)
+    marginBottom: theme.spacing(4)
+  },
+  readonlyLeadType: {
+    marginBottom: theme.spacing(4)
+  },
+  readonlyField: {
+    marginBottom: theme.spacing(4)
   },
   actions: {
-    gap: theme.spacing(2)
+    marginTop: theme.spacing(2),
+    gap: theme.spacing(3)
   },
   secondaryBtn: {
+    marginTop: theme.spacing(1),
     opacity: 0.92
   },
   successBanner: {

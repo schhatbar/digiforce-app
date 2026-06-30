@@ -1,11 +1,6 @@
 import React, { useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { BottomSheetModal, bottomSheetOptionStyles } from "@components/ui/BottomSheetModal";
 import { LEAD_TYPES } from "@config/salesLeadTypes";
 import { theme } from "@theme/theme";
 import type { LeadType } from "@types/domain";
@@ -15,13 +10,16 @@ interface LeadTypePickerProps {
   onSelect: (type: LeadType) => void;
   label?: string;
   disabled?: boolean;
+  /** Removes outer margin when used inside FormFieldStack. */
+  embedded?: boolean;
 }
 
 export const LeadTypePicker: React.FC<LeadTypePickerProps> = ({
   value,
   onSelect,
   label = "Lead type",
-  disabled = false
+  disabled = false,
+  embedded = false
 }) => {
   const [visible, setVisible] = useState(false);
 
@@ -39,7 +37,7 @@ export const LeadTypePicker: React.FC<LeadTypePickerProps> = ({
 
   return (
     <>
-      <View style={styles.trigger}>
+      <View style={[styles.trigger, embedded && styles.triggerEmbedded]}>
         <Text style={styles.label}>{label}</Text>
         <Pressable
           style={[styles.button, disabled && styles.buttonDisabled]}
@@ -49,29 +47,27 @@ export const LeadTypePicker: React.FC<LeadTypePickerProps> = ({
           <Text style={styles.buttonText}>{selectedLabel}</Text>
         </Pressable>
       </View>
-      <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-        <Pressable style={styles.overlay} onPress={close}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Select lead type</Text>
-            {LEAD_TYPES.map(type => (
-              <Pressable
-                key={type.code}
-                style={[styles.option, type.code === value && styles.optionSelected]}
-                onPress={() => handleSelect(type.code)}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    type.code === value && styles.optionTextSelected
-                  ]}
-                >
-                  {type.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+      <BottomSheetModal visible={visible} onClose={close} title="Select lead type">
+        {LEAD_TYPES.map(type => (
+          <Pressable
+            key={type.code}
+            style={[
+              bottomSheetOptionStyles.option,
+              type.code === value && bottomSheetOptionStyles.optionSelected
+            ]}
+            onPress={() => handleSelect(type.code)}
+          >
+            <Text
+              style={[
+                bottomSheetOptionStyles.optionText,
+                type.code === value && bottomSheetOptionStyles.optionTextSelected
+              ]}
+            >
+              {type.label}
+            </Text>
+          </Pressable>
+        ))}
+      </BottomSheetModal>
     </>
   );
 };
@@ -80,18 +76,21 @@ const styles = StyleSheet.create({
   trigger: {
     marginBottom: theme.spacing(2)
   },
+  triggerEmbedded: {
+    marginBottom: 0
+  },
   label: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing(1)
+    fontSize: 14,
+    fontWeight: "500",
+    color: theme.colors.text,
+    marginBottom: theme.spacing(2)
   },
   button: {
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: 8,
     paddingHorizontal: theme.spacing(3),
-    paddingVertical: theme.spacing(2),
+    paddingVertical: theme.spacing(3),
     backgroundColor: theme.colors.surface
   },
   buttonDisabled: {
@@ -101,40 +100,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: theme.colors.text,
     fontWeight: "500"
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end"
-  },
-  sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: theme.spacing(4),
-    paddingBottom: theme.spacing(6)
-  },
-  sheetTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: theme.colors.text,
-    marginBottom: theme.spacing(3)
-  },
-  option: {
-    paddingVertical: theme.spacing(3),
-    paddingHorizontal: theme.spacing(3),
-    borderRadius: 8,
-    marginBottom: theme.spacing(1)
-  },
-  optionSelected: {
-    backgroundColor: theme.colors.primary
-  },
-  optionText: {
-    fontSize: 16,
-    color: theme.colors.text
-  },
-  optionTextSelected: {
-    color: "#FFFFFF",
-    fontWeight: "600"
   }
 });

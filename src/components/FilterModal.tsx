@@ -1,11 +1,6 @@
 import React from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View
-} from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
+import { BottomSheetModal, bottomSheetOptionStyles } from "@components/ui/BottomSheetModal";
 import { theme } from "@theme/theme";
 import type { FilterChipOption } from "./FilterBar";
 
@@ -26,101 +21,59 @@ export const FilterModal: React.FC<FilterModalProps> = ({
   selectedId,
   onSelect
 }) => (
-  <Modal
+  <BottomSheetModal
     visible={visible}
-    transparent
-    animationType="slide"
-    onRequestClose={onClose}
+    onClose={onClose}
+    title={title}
+    scrollable
+    headerRight={
+      <Pressable onPress={onClose} hitSlop={12}>
+        <Text style={styles.done}>Done</Text>
+      </Pressable>
+    }
   >
-    <Pressable style={styles.overlay} onPress={onClose}>
-      <View style={styles.sheet}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{title}</Text>
-          <Pressable onPress={onClose} hitSlop={12}>
-            <Text style={styles.close}>Done</Text>
-          </Pressable>
-        </View>
+    <Pressable
+      style={[
+        bottomSheetOptionStyles.option,
+        selectedId == null && bottomSheetOptionStyles.optionSelected
+      ]}
+      onPress={() => onSelect(null)}
+    >
+      <Text
+        style={[
+          bottomSheetOptionStyles.optionText,
+          selectedId == null && bottomSheetOptionStyles.optionTextSelected
+        ]}
+      >
+        All
+      </Text>
+    </Pressable>
+    {options.map(opt => {
+      const isSelected = selectedId === opt.id;
+      return (
         <Pressable
-          style={[styles.option, selectedId == null && styles.optionSelected]}
-          onPress={() => onSelect(null)}
+          key={opt.id}
+          style={[bottomSheetOptionStyles.option, isSelected && bottomSheetOptionStyles.optionSelected]}
+          onPress={() => onSelect(opt.id)}
         >
           <Text
             style={[
-              styles.optionText,
-              selectedId == null && styles.optionTextSelected
+              bottomSheetOptionStyles.optionText,
+              isSelected && bottomSheetOptionStyles.optionTextSelected
             ]}
           >
-            All
+            {opt.label}
           </Text>
         </Pressable>
-        {options.map((opt) => {
-          const isSelected = selectedId === opt.id;
-          return (
-            <Pressable
-              key={opt.id}
-              style={[styles.option, isSelected && styles.optionSelected]}
-              onPress={() => onSelect(opt.id)}
-            >
-              <Text
-                style={[
-                  styles.optionText,
-                  isSelected && styles.optionTextSelected
-                ]}
-              >
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </Pressable>
-  </Modal>
+      );
+    })}
+  </BottomSheetModal>
 );
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end"
-  },
-  sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: theme.spacing(4),
-    paddingBottom: theme.spacing(6)
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: theme.spacing(3)
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: theme.colors.text
-  },
-  close: {
+  done: {
     fontSize: 16,
     color: theme.colors.primary,
-    fontWeight: "600"
-  },
-  option: {
-    paddingVertical: theme.spacing(3),
-    paddingHorizontal: theme.spacing(3),
-    borderRadius: 8,
-    marginBottom: theme.spacing(1)
-  },
-  optionSelected: {
-    backgroundColor: theme.colors.primary
-  },
-  optionText: {
-    fontSize: 16,
-    color: theme.colors.text
-  },
-  optionTextSelected: {
-    color: "#FFFFFF",
     fontWeight: "600"
   }
 });

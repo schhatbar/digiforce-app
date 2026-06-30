@@ -1,16 +1,14 @@
 import React, { useCallback } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { MenuModuleCard } from "@components/home/MenuModuleCard";
 import { usePermissions } from "@hooks/usePermissions";
-import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { useRootStackNavigation, navigateRootStack } from "@hooks/useRootStackNavigation";
 import type { HubMenuItem } from "@config/hubMenuConfig";
 import { isHubItemVisible } from "@config/hubMenuConfig";
-import type { RootStackParamList } from "@navigation/routes";
 import { theme } from "@theme/theme";
 
 interface ModuleHubScreenProps {
@@ -26,25 +24,28 @@ export const ModuleHubScreen: React.FC<ModuleHubScreenProps> = ({
   icon,
   items
 }) => {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const rootNavigation = useRootStackNavigation();
   const { can, canAny } = usePermissions();
-  const { tabBarHeight } = useLayoutInsets();
 
   const visibleItems = items.filter(item => isHubItemVisible(item, can, canAny));
 
   const openModule = useCallback(
     (item: HubMenuItem) => {
-      const nav = navigation.navigate as (screen: HubMenuItem["route"]) => void;
-      nav(item.route);
+      navigateRootStack(rootNavigation, item.route);
     },
-    [navigation]
+    [rootNavigation]
   );
 
   return (
     <ScreenLayout>
       <View style={styles.container}>
-        <ScreenHeader title={title} subtitle={subtitle} icon={icon as keyof typeof Ionicons.glyphMap} />
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + 16 }]}>
+        <ScreenHeader
+          title={title}
+          subtitle={subtitle}
+          icon={icon as keyof typeof Ionicons.glyphMap}
+          showBack={false}
+        />
+        <ScreenScrollView contentContainerStyle={styles.content}>
           {visibleItems.length === 0 ? (
             <Text style={styles.empty}>
               No modules available for your role in this section.
@@ -60,7 +61,7 @@ export const ModuleHubScreen: React.FC<ModuleHubScreenProps> = ({
               />
             ))
           )}
-        </ScrollView>
+        </ScreenScrollView>
       </View>
     </ScreenLayout>
   );

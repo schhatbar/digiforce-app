@@ -17,6 +17,10 @@ apiClient.interceptors.request.use(async config => {
     // eslint-disable-next-line no-param-reassign
     config.headers.Authorization = `Bearer ${token}`;
   }
+  if (config.headers) {
+    // eslint-disable-next-line no-param-reassign
+    config.headers["X-DigiForce-Client"] = "mobile";
+  }
   return config;
 });
 

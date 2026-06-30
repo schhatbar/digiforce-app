@@ -27,6 +27,8 @@ interface AppDatePickerProps {
   mode?: PickerMode;
   display?: PickerDisplay;
   disabled?: boolean;
+  /** Use inside FormFieldStack — parent gap handles spacing. */
+  stacked?: boolean;
 }
 
 function formatDateValue(date: Date | null, mode: PickerMode): string {
@@ -80,7 +82,8 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   error,
   mode = "date",
   display,
-  disabled = false
+  disabled = false,
+  stacked = false
 }) => {
   const [showPicker, setShowPicker] = useState(false);
   const resolvedDisplay = display ?? defaultDisplay(mode);
@@ -108,7 +111,7 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
         : "";
 
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, stacked && styles.containerStacked]}>
         <Text style={styles.label}>{label}</Text>
         <TextInput
           style={[styles.input, error != null && styles.inputError]}
@@ -142,7 +145,7 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   const showInlineIosCalendar = Platform.OS === "ios" && resolvedDisplay === "inline" && showPicker;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, stacked && styles.containerStacked]}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
         style={[styles.input, styles.pressableInput, error != null && styles.inputError]}
@@ -192,8 +195,11 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: theme.spacing(3)
   },
+  containerStacked: {
+    marginBottom: 0
+  },
   label: {
-    marginBottom: theme.spacing(1),
+    marginBottom: theme.spacing(2),
     color: theme.colors.text,
     fontWeight: "500",
     fontSize: 14

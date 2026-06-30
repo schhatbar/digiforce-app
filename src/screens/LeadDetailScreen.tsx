@@ -1,18 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Linking,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { AppCard } from "@components/ui/AppCard";
 import { AppButton } from "@components/ui/AppButton";
-import { AppTextInput } from "@components/ui/AppTextInput";
 import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { SegmentedTabs } from "@components/ui/SegmentedTabs";
@@ -20,26 +20,30 @@ import { LeadStagePicker } from "@components/sales/LeadStagePicker";
 import { LeadTypePicker } from "@components/sales/LeadTypePicker";
 import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
 import { FollowUpListItem } from "@components/sales/FollowUpListItem";
-import { FollowUpForm, type FollowUpFormSubmit } from "@components/sales/FollowUpForm";
-import { StageBadge } from "@components/sales/StageBadge";
+import { LeadProposalsPanel } from "@components/sales/LeadProposalsPanel";
 import {
-  completeFollowUp,
-  convertLead,
-  createFollowUp,
-  getLeadsKanban,
-  listFollowUps,
-  patchLead,
-  patchLeadStage
-} from "@api/salesApi";
+  LeadActivityFieldsForm,
+  type LeadActivityFieldsValue
+} from "@components/sales/LeadActivityFieldsForm";
+import { StageBadge } from "@components/sales/StageBadge";
+import { convertLead, getLeadsKanban, listFollowUps, patchLead, patchLeadStage } from "@api/salesApi";
 import { formatLeadDateTime } from "@config/salesSpanco";
+import { DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
+import { formatMeetingMode } from "@config/salesLeadMeetingModes";
 import { formatAssigneesDisplay } from "@utils/mapSales";
+import { getBucketColors, getLeadScheduleBucket } from "@utils/leadScheduleBucket";
+import { saveActivityWithFollowUps } from "@utils/leadActivityFollowUp";
+import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { getStageColor } from "@theme/stageColors";
+import { useMutationFeedback } from "@hooks/useMutationFeedback";
+import { useAppToast } from "@hooks/useAppToast";
 import { usePermissions } from "@hooks/usePermissions";
-import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import type { RootStackParamList } from "@navigation/routes";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { SalesFollowUp, LeadType, SpancoStage } from "@types/domain";
+import type { SalesFollowUp, LeadType, SpancoStage, SalesLead } from "@types/domain";
+import { validateMeetingActivityFields } from "@utils/leadActivityValidation";
 import { theme } from "@theme/theme";
 
 type LeadDetailRoute = RouteProp<RootStackParamList, "LeadDetail">;
@@ -48,16 +52,22 @@ function isCompleted(followUp: SalesFollowUp): boolean {
   return followUp.completedAt != null && followUp.completedAt !== "";
 }
 
-export const LeadDetailScreen: React.FC = () => {
-  const route = useRoute<LeadDetailRoute>();
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { leadId } = route.params;
-  const queryClient = useQueryClient();
-  const { canManageLeads, canCreateFollowUp, canCompleteFollowUp } = usePermissions();
-  const { insets } = useLayoutInsets();
-  const [activeTab, setActiveTab] = useState("overview");
-  const [notesDraft, setNotesDraft] = useState("");
+function buildActivityDraft(lead: SalesLead): LeadActivityFieldsValue {
+  return {
+    companyWebsite: lead.companyWebsite ?? "",
+    meetingAt: lead.meetingAt ?? null,
+    firstCallAt: lead.firstCallAt ?? null,
+    followUpAt: lead.followUpAt ?? null,
+    meetingMode: lead.meetingMode ?? null,
+    location: lead.location ?? "",
+    briefSummary: lead.briefSummary ?? "",
+    callingFeedback: lead.callingFeedback ?? "",
+    productPitch: lead.productPitch ?? "",
+    notes: lead.notes ?? ""
+  };
+}
 
+function useLeadFromKanban(leadId: string) {
   const { data: kanban, isLoading } = useQuery({
     queryKey: ["sales-leads"],
     queryFn: () => getLeadsKanban()
@@ -68,9 +78,58 @@ export const LeadDetailScreen: React.FC = () => {
     [kanban?.allLeads, leadId]
   );
 
+  return { lead, isLoading };
+}
+
+function ActivityReadonlyFields({ lead }: { lead: SalesLead }) {
+  return (
+    <View style={styles.readonlyFields}>
+      {lead.companyWebsite ? (
+        <ReadonlyField label="Company website" value={lead.companyWebsite} />
+      ) : null}
+      {lead.meetingAt ? (
+        <ReadonlyField label="Meeting date" value={formatLeadDateTime(lead.meetingAt)} />
+      ) : null}
+      {lead.meetingMode ? (
+        <ReadonlyField label="Meeting mode" value={formatMeetingMode(lead.meetingMode)} />
+      ) : null}
+      {lead.firstCallAt ? (
+        <ReadonlyField label="Call date" value={formatLeadDateTime(lead.firstCallAt)} />
+      ) : null}
+      {lead.followUpAt ? (
+        <ReadonlyField label="Follow-up date" value={formatLeadDateTime(lead.followUpAt)} />
+      ) : null}
+      {lead.location ? <ReadonlyField label="City" value={lead.location} /> : null}
+      {lead.callingFeedback ? (
+        <ReadonlyField label="Calling feedback" value={lead.callingFeedback} />
+      ) : null}
+      {lead.briefSummary ? (
+        <ReadonlyField label="Brief summary of discussion" value={lead.briefSummary} />
+      ) : null}
+      {lead.productPitch ? (
+        <ReadonlyField label="Service pitched" value={lead.productPitch} />
+      ) : null}
+      {lead.notes ? <ReadonlyField label="Notes" value={lead.notes} /> : null}
+    </View>
+  );
+}
+
+export const LeadDetailScreen: React.FC = () => {
+  const route = useRoute<LeadDetailRoute>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { leadId } = route.params;
+  const queryClient = useQueryClient();
+  const { canManageLeads, canCreateFollowUp } = usePermissions();
+  const [activeTab, setActiveTab] = useState<"activity" | "history">("activity");
+  const [activityDraft, setActivityDraft] = useState<LeadActivityFieldsValue>({});
+  const [activityErrors, setActivityErrors] = useState<{ companyWebsite?: string | null; briefSummary?: string | null }>({});
+  const scrollRef = useRef<ScrollView>(null);
+
+  const { lead, isLoading } = useLeadFromKanban(leadId);
+
   useEffect(() => {
     if (lead) {
-      setNotesDraft(lead.notes ?? "");
+      setActivityDraft(buildActivityDraft(lead));
     }
   }, [lead]);
 
@@ -80,10 +139,6 @@ export const LeadDetailScreen: React.FC = () => {
     enabled: leadId != null && leadId !== ""
   });
 
-  const upcomingFollowUps = useMemo(
-    () => followUps.filter(f => !isCompleted(f)),
-    [followUps]
-  );
   const completedFollowUps = useMemo(
     () => followUps.filter(f => isCompleted(f)),
     [followUps]
@@ -92,52 +147,51 @@ export const LeadDetailScreen: React.FC = () => {
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["sales-leads"] });
     void queryClient.invalidateQueries({ queryKey: ["sales-follow-ups", leadId] });
+    void queryClient.invalidateQueries({ queryKey: ["sales", "proposals", leadId] });
   }, [queryClient, leadId]);
 
-  const stageMutation = useMutation({
+  const toast = useAppToast();
+  const resolvedLeadType = lead?.leadType ?? DEFAULT_LEAD_TYPE;
+
+  const stageMutation = useMutationFeedback({
     mutationFn: (stage: SpancoStage) => patchLeadStage(leadId, stage),
+    successMessage: "Stage updated",
+    errorMessage: "Could not update stage",
     onSuccess: invalidate
   });
 
-  const notesMutation = useMutation({
-    mutationFn: (notes: string) => patchLead(leadId, { notes }),
-    onSuccess: invalidate
-  });
-
-  const leadTypeMutation = useMutation({
-    mutationFn: (nextType: LeadType) => patchLead(leadId, { leadType: nextType }),
-    onSuccess: invalidate
-  });
-
-  const createFollowUpMutation = useMutation({
-    mutationFn: async (payload: FollowUpFormSubmit) => {
-      const created = await createFollowUp({
+  const activityMutation = useMutationFeedback({
+    mutationFn: () =>
+      saveActivityWithFollowUps({
         leadId,
-        type: payload.type,
-        notes: payload.notes,
-        dueAt: payload.dueAt
+        leadType: resolvedLeadType,
+        draft: activityDraft,
+        canCreateFollowUp
+      }),
+    successMessage: "Activity saved successfully",
+    errorMessage: "Could not save activity",
+    onSuccess: () => {
+      invalidate();
+      void refetchFollowUps();
+      void queryClient.invalidateQueries({ queryKey: ["sales-leads-booking-status"] });
+      setActiveTab("history");
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
       });
-      if (payload.completeImmediately) {
-        return completeFollowUp(created.id, { outcome: "completed", notes: payload.notes });
-      }
-      return created;
-    },
-    onSuccess: () => {
-      invalidate();
-      void refetchFollowUps();
     }
   });
 
-  const completeMutation = useMutation({
-    mutationFn: (followUpId: string) => completeFollowUp(followUpId, { outcome: "completed" }),
-    onSuccess: () => {
-      invalidate();
-      void refetchFollowUps();
-    }
+  const leadTypeMutation = useMutationFeedback({
+    mutationFn: (nextType: LeadType) => patchLead(leadId, { leadType: nextType }),
+    successMessage: "Lead type updated",
+    errorMessage: "Could not update lead type",
+    onSuccess: invalidate
   });
 
-  const convertMutation = useMutation({
+  const convertMutation = useMutationFeedback({
     mutationFn: () => convertLead(leadId),
+    successMessage: "Lead converted to client",
+    errorMessage: "Could not convert lead",
     onSuccess: result => {
       invalidate();
       Alert.alert("Converted", "Lead converted to client.", [
@@ -147,9 +201,40 @@ export const LeadDetailScreen: React.FC = () => {
         },
         { text: "OK" }
       ]);
-    },
-    onError: () => Alert.alert("Convert failed", "Could not convert lead to client.")
+    }
   });
+
+  const handleSaveActivity = useCallback(() => {
+    if (!canManageLeads) return;
+    if (resolvedLeadType === "meeting" && !activityDraft.meetingAt) {
+      toast.error("Date of meeting is required for meeting leads");
+      return;
+    }
+    if (resolvedLeadType === "meeting") {
+      const errors = validateMeetingActivityFields({
+        companyWebsite: activityDraft.companyWebsite,
+        briefSummary: activityDraft.briefSummary,
+        requireBriefSummary: true
+      });
+      setActivityErrors(errors);
+      if (errors.companyWebsite || errors.briefSummary) {
+        toast.error(errors.briefSummary || errors.companyWebsite || "Fix activity field errors");
+        return;
+      }
+    } else if (activityDraft.companyWebsite?.trim()) {
+      const errors = validateMeetingActivityFields({
+        companyWebsite: activityDraft.companyWebsite,
+        requireBriefSummary: false
+      });
+      if (errors.companyWebsite) {
+        setActivityErrors(errors);
+        toast.error(errors.companyWebsite);
+        return;
+      }
+    }
+    setActivityErrors({});
+    activityMutation.mutate(undefined);
+  }, [canManageLeads, resolvedLeadType, activityDraft, activityMutation, toast]);
 
   const handleStageChange = useCallback(
     (stage: SpancoStage) => {
@@ -167,19 +252,6 @@ export const LeadDetailScreen: React.FC = () => {
     [canManageLeads, leadTypeMutation]
   );
 
-  const handleSaveNotes = useCallback(() => {
-    if (!canManageLeads) return;
-    notesMutation.mutate(notesDraft);
-  }, [canManageLeads, notesDraft, notesMutation]);
-
-  const handleFollowUpSubmit = useCallback(
-    async (payload: FollowUpFormSubmit) => {
-      if (!canCreateFollowUp) return;
-      await createFollowUpMutation.mutateAsync(payload);
-    },
-    [canCreateFollowUp, createFollowUpMutation]
-  );
-
   if (isLoading || lead == null) {
     return (
       <ScreenLayout variant="content">
@@ -189,202 +261,215 @@ export const LeadDetailScreen: React.FC = () => {
   }
 
   const stageColors = getStageColor(lead.stage);
+  const scheduleBucket = getLeadScheduleBucket(lead.followUpAt);
+  const scheduleColors = scheduleBucket ? getBucketColors(scheduleBucket) : null;
+  const heroAccent = scheduleColors?.accent ?? stageColors.accent;
 
   return (
     <ScreenLayout variant="content">
       <KeyboardAwareScrollView
+        outerScrollRef={scrollRef}
         style={styles.container}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={styles.content}
       >
-      <AppCard style={[styles.heroCard, { borderLeftColor: stageColors.accent }]}>
-        <View style={styles.heroTop}>
-          <View style={styles.heroText}>
-            <View style={styles.heroBadges}>
-              <LeadTypeBadge type={lead.leadType} />
-            </View>
-            <Text style={styles.company}>{lead.companyName}</Text>
-            <Text style={styles.subtitle}>{lead.contactName || "No contact name"}</Text>
+        <AppCard style={[styles.detailsCard, { borderLeftColor: heroAccent }]}>
+          <Text style={styles.company}>{lead.companyName}</Text>
+          <Text style={styles.subtitle}>{lead.contactName || "No client name"}</Text>
+
+          <View style={styles.quickActions}>
+            {lead.phone ? (
+              <Pressable
+                style={styles.quickBtn}
+                onPress={() => openPhoneContactActions(lead.phone!)}
+              >
+                <Ionicons name="call-outline" size={18} color={theme.colors.primary} />
+                <Text style={styles.quickBtnText}>Call</Text>
+              </Pressable>
+            ) : null}
+            {lead.email ? (
+              <Pressable
+                style={styles.quickBtn}
+                onPress={() => void Linking.openURL(`mailto:${lead.email}`)}
+              >
+                <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
+                <Text style={styles.quickBtnText}>Email</Text>
+              </Pressable>
+            ) : null}
           </View>
-          <StageBadge stage={lead.stage} />
-        </View>
 
-        <View style={styles.quickActions}>
-          {lead.phone ? (
-            <Pressable
-              style={styles.quickBtn}
-              onPress={() => void Linking.openURL(`tel:${lead.phone}`)}
-            >
-              <Ionicons name="call-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.quickBtnText}>Call</Text>
-            </Pressable>
-          ) : null}
-          {lead.email ? (
-            <Pressable
-              style={styles.quickBtn}
-              onPress={() => void Linking.openURL(`mailto:${lead.email}`)}
-            >
-              <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.quickBtnText}>Email</Text>
-            </Pressable>
-          ) : null}
-        </View>
+          <View style={styles.detailsFields}>
+            <LabelValueRow
+              label="Date"
+              value={
+                lead.createdFromTimestamp || lead.updatedAt
+                  ? formatLeadDateTime(lead.createdFromTimestamp ?? lead.updatedAt ?? "")
+                  : "—"
+              }
+            />
+            <LabelValueRow label="Company" value={lead.companyName} />
+            <LabelValueRow label="Client name" value={lead.contactName || "—"} />
+            <LabelValueRow
+              label="Phone"
+              value={lead.phone || "—"}
+              onValuePress={
+                lead.phone ? () => openPhoneContactActions(lead.phone!) : undefined
+              }
+            />
+            <LabelValueRow label="Email" value={lead.email || "—"} />
+            <LabelValueRow label="Owner" value={lead.owner?.name ?? "—"} />
+            <LabelValueRow
+              label="Assignees"
+              value={formatAssigneesDisplay(lead)}
+              isLast={lead.linkedClient == null}
+            />
+            {lead.linkedClient ? (
+              <LabelValueRow
+                label="Linked client"
+                value={lead.linkedClient.companyName}
+                isLast
+              />
+            ) : null}
+          </View>
 
-        <View style={styles.metaGrid}>
-          {lead.phone ? <MetaRow icon="phone-portrait-outline" label="Phone" value={lead.phone} /> : null}
-          {lead.email ? <MetaRow icon="at-outline" label="Email" value={lead.email} /> : null}
-          {lead.location ? <MetaRow icon="location-outline" label="Location" value={lead.location} /> : null}
-          <MetaRow icon="person-outline" label="Owner" value={lead.owner?.name ?? "—"} />
-          <MetaRow icon="ribbon-outline" label="Assignees" value={formatAssigneesDisplay(lead)} />
           {lead.followUpAt ? (
-            <MetaRow
-              icon="calendar-outline"
-              label="Next follow-up"
-              value={formatLeadDateTime(lead.followUpAt)}
+            <View style={styles.nextFollowUpRow}>
+              <Ionicons
+                name="calendar-outline"
+                size={16}
+                color={scheduleColors?.text ?? theme.colors.textSecondary}
+              />
+              <Text style={styles.nextFollowUpLabel}>Next follow-up</Text>
+              <Text
+                style={[
+                  styles.nextFollowUpValue,
+                  scheduleColors ? { color: scheduleColors.text } : null
+                ]}
+              >
+                {formatLeadDateTime(lead.followUpAt)}
+              </Text>
+            </View>
+          ) : null}
+
+          {canManageLeads && lead.status !== "converted" ? (
+            <AppButton
+              label={convertMutation.isPending ? "Converting..." : "Convert to client"}
+              onPress={() =>
+                Alert.alert("Convert lead", "Create a client from this lead?", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Convert", onPress: () => convertMutation.mutate(undefined) }
+                ])
+              }
+              loading={convertMutation.isPending}
+              style={styles.heroActionButton}
             />
           ) : null}
-          {lead.linkedClient ? (
-            <MetaRow
-              icon="business-outline"
-              label="Ledger"
-              value={lead.linkedClient.companyName}
-            />
-          ) : null}
-        </View>
-        {canManageLeads && lead.status !== "converted" ? (
-          <AppButton
-            label={convertMutation.isPending ? "Converting..." : "Convert to client"}
-            onPress={() =>
-              Alert.alert("Convert lead", "Create a client from this lead?", [
-                { text: "Cancel", style: "cancel" },
-                { text: "Convert", onPress: () => convertMutation.mutate() }
-              ])
-            }
-            loading={convertMutation.isPending}
-          />
-        ) : null}
-      </AppCard>
+        </AppCard>
 
-      <SegmentedTabs
-        activeId={activeTab}
-        onChange={setActiveTab}
-        options={[
-          { id: "overview", label: "Overview" },
-          { id: "followups", label: "Follow-ups", badge: followUps.length }
-        ]}
-      />
-
-      {activeTab === "overview" ? (
-        <View style={styles.section}>
-          <AppCard>
-            {canManageLeads ? (
+        <AppCard style={styles.pipelineCard}>
+          {canManageLeads ? (
+            <>
               <LeadTypePicker
-                value={lead.leadType ?? "call"}
+                value={lead.leadType ?? DEFAULT_LEAD_TYPE}
                 onSelect={handleLeadTypeChange}
                 disabled={leadTypeMutation.isPending}
               />
-            ) : (
-              <View style={styles.readonlyTypeRow}>
+              <View style={styles.pipelineDivider} />
+              <LeadStagePicker
+                value={lead.stage}
+                onSelect={handleStageChange}
+                disabled={stageMutation.isPending}
+              />
+            </>
+          ) : (
+            <>
+              <View style={styles.readonlyPipelineRow}>
                 <Text style={styles.infoLabel}>Lead type</Text>
                 <LeadTypeBadge type={lead.leadType} />
               </View>
-            )}
-            <LeadStagePicker
-              value={lead.stage}
-              onSelect={handleStageChange}
-              disabled={!canManageLeads || stageMutation.isPending}
-            />
-            {lead.productPitch ? (
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoLabel}>Product pitch</Text>
-                <Text style={styles.infoText}>{lead.productPitch}</Text>
+              <View style={styles.readonlyPipelineRow}>
+                <Text style={styles.infoLabel}>SPANCO stage</Text>
+                <StageBadge stage={lead.stage} />
               </View>
-            ) : null}
-            {lead.callingFeedback ? (
-              <View style={styles.infoBlock}>
-                <Text style={styles.infoLabel}>Calling feedback</Text>
-                <Text style={styles.infoText}>{lead.callingFeedback}</Text>
+            </>
+          )}
+        </AppCard>
+
+        <View style={styles.tabsWrap}>
+          <SegmentedTabs
+            activeId={activeTab}
+            onChange={id => setActiveTab(id as "activity" | "history")}
+            options={[
+              { id: "activity", label: "Activity" },
+              { id: "history", label: "History", badge: completedFollowUps.length }
+            ]}
+          />
+        </View>
+
+        {activeTab === "activity" ? (
+          <AppCard style={styles.tabCard}>
+            <View style={styles.activityHeader}>
+              <View style={styles.activityHeaderText}>
+                <Text style={styles.blockTitle}>Activity details</Text>
+                <Text style={styles.blockHint}>
+                  Fields change by lead type ({resolvedLeadType === "meeting" ? "Meeting" : "Call"})
+                </Text>
               </View>
-            ) : null}
+              <LeadTypeBadge type={resolvedLeadType} compact />
+            </View>
+
             {canManageLeads ? (
               <>
-                <AppTextInput
-                  label="Notes"
-                  value={notesDraft}
-                  onChangeText={setNotesDraft}
-                  multiline
+                <LeadActivityFieldsForm
+                  leadType={resolvedLeadType}
+                  value={activityDraft}
+                  onChange={patch => {
+                    setActivityDraft(prev => ({ ...prev, ...patch }));
+                    if (patch.companyWebsite !== undefined || patch.briefSummary !== undefined) {
+                      setActivityErrors({});
+                    }
+                  }}
+                  showNotes
+                  companyWebsiteError={activityErrors.companyWebsite}
+                  briefSummaryError={activityErrors.briefSummary}
                 />
                 <AppButton
-                  label={notesMutation.isPending ? "Saving..." : "Save notes"}
-                  onPress={handleSaveNotes}
-                  loading={notesMutation.isPending}
+                  label={activityMutation.isPending ? "Saving..." : "Save activity details"}
+                  onPress={handleSaveActivity}
+                  loading={activityMutation.isPending}
+                  style={styles.formButton}
                 />
               </>
             ) : (
-              <Text style={styles.notesReadonly}>{lead.notes || "No notes"}</Text>
+              <ActivityReadonlyFields lead={lead} />
             )}
           </AppCard>
-        </View>
-      ) : (
-        <View style={styles.section}>
-          {canCreateFollowUp ? (
-            <FollowUpForm
-              onSubmit={handleFollowUpSubmit}
-              isSubmitting={createFollowUpMutation.isPending}
-            />
-          ) : null}
+        ) : null}
 
-          <Text style={styles.sectionHeading}>
-            Upcoming ({upcomingFollowUps.length})
-          </Text>
-          {upcomingFollowUps.length === 0 ? (
-            <Text style={styles.emptyFollowUps}>No scheduled follow-ups.</Text>
-          ) : (
-            upcomingFollowUps.map(item => (
-              <FollowUpListItem
-                key={item.id}
-                followUp={item}
-                canComplete={canCompleteFollowUp}
-                onComplete={() => {
-                  Alert.alert("Complete follow-up", "Mark this follow-up as done?", [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Done", onPress: () => completeMutation.mutate(item.id) }
-                  ]);
-                }}
-              />
-            ))
-          )}
+        {activeTab === "history" ? (
+          <View style={styles.section}>
+            {completedFollowUps.length === 0 ? (
+              <Text style={styles.emptyFollowUps}>No activity history yet.</Text>
+            ) : (
+              completedFollowUps.map(item => (
+                <FollowUpListItem key={item.id} followUp={item} />
+              ))
+            )}
+          </View>
+        ) : null}
 
-          <Text style={[styles.sectionHeading, styles.sectionHeadingSpaced]}>
-            History ({completedFollowUps.length})
-          </Text>
-          {completedFollowUps.length === 0 ? (
-            <Text style={styles.emptyFollowUps}>No completed follow-ups yet.</Text>
-          ) : (
-            completedFollowUps.map(item => (
-              <FollowUpListItem key={item.id} followUp={item} />
-            ))
-          )}
+        <View style={styles.proposalsSection}>
+          <LeadProposalsPanel leadId={leadId} leadCompanyName={lead.companyName} />
         </View>
-      )}
-    </KeyboardAwareScrollView>
+      </KeyboardAwareScrollView>
     </ScreenLayout>
   );
 };
 
-function MetaRow({
-  icon,
-  label,
-  value
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  value: string;
-}) {
+function ReadonlyField({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.metaRow}>
-      <Ionicons name={icon} size={16} color={theme.colors.textSecondary} />
-      <Text style={styles.metaLabel}>{label}</Text>
-      <Text style={styles.metaValue}>{value}</Text>
+    <View style={styles.readonlyField}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={[styles.infoText, styles.readonlyValue]}>{value}</Text>
     </View>
   );
 }
@@ -398,22 +483,45 @@ const styles = StyleSheet.create({
     padding: theme.spacing(3),
     paddingBottom: theme.spacing(8)
   },
-  heroCard: {
+  detailsCard: {
     borderLeftWidth: 4,
+    marginBottom: theme.spacing(2),
+    paddingVertical: theme.spacing(4),
+    paddingHorizontal: theme.spacing(4)
+  },
+  detailsFields: {
+    marginTop: theme.spacing(3)
+  },
+  tabsWrap: {
     marginBottom: theme.spacing(3)
   },
-  heroTop: {
+  tabCard: {
+    paddingVertical: theme.spacing(4),
+    paddingHorizontal: theme.spacing(4),
+    marginBottom: theme.spacing(3)
+  },
+  pipelineCard: {
+    marginBottom: theme.spacing(3),
+    paddingVertical: theme.spacing(4),
+    paddingHorizontal: theme.spacing(4)
+  },
+  formButton: {
+    marginTop: theme.spacing(4)
+  },
+  heroActionButton: {
+    marginTop: theme.spacing(3)
+  },
+  pipelineDivider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: theme.spacing(3)
+  },
+  readonlyPipelineRow: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: theme.spacing(2)
-  },
-  heroText: {
-    flex: 1
-  },
-  heroBadges: {
-    flexDirection: "row",
-    marginBottom: theme.spacing(1)
+    gap: theme.spacing(2),
+    paddingVertical: theme.spacing(2)
   },
   company: {
     fontSize: 22,
@@ -445,64 +553,88 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontSize: 13
   },
-  metaGrid: {
-    marginTop: theme.spacing(3),
-    gap: theme.spacing(2)
-  },
-  metaRow: {
+  nextFollowUpRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing(2)
+    gap: theme.spacing(2),
+    marginTop: theme.spacing(3),
+    paddingTop: theme.spacing(3),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border
   },
-  metaLabel: {
-    width: 88,
+  nextFollowUpLabel: {
     fontSize: 12,
     fontWeight: "600",
     color: theme.colors.textSecondary
   },
-  metaValue: {
+  nextFollowUpValue: {
     flex: 1,
     fontSize: 14,
-    color: theme.colors.text
+    fontWeight: "600",
+    color: theme.colors.text,
+    textAlign: "right"
   },
   section: {
-    marginTop: theme.spacing(3)
+    marginTop: theme.spacing(1)
   },
-  sectionHeading: {
-    fontSize: 14,
+  blockTitle: {
+    fontSize: 16,
     fontWeight: "700",
-    color: theme.colors.text,
-    marginBottom: theme.spacing(2)
+    color: theme.colors.text
   },
-  sectionHeadingSpaced: {
-    marginTop: theme.spacing(4)
+  blockHint: {
+    marginTop: 4,
+    marginBottom: theme.spacing(3),
+    fontSize: 13,
+    lineHeight: 18,
+    color: theme.colors.textSecondary
   },
-  infoBlock: {
-    marginBottom: theme.spacing(3)
+  activityHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: theme.spacing(2),
+    marginBottom: theme.spacing(1)
   },
-  readonlyTypeRow: {
-    marginBottom: theme.spacing(3)
+  activityHeaderText: {
+    flex: 1
+  },
+  readonlyFields: {
+    gap: theme.spacing(3)
+  },
+  readonlyField: {
+    marginBottom: theme.spacing(0.5)
   },
   infoLabel: {
     fontSize: 12,
     fontWeight: "600",
     color: theme.colors.textSecondary,
-    marginBottom: theme.spacing(1)
+    marginBottom: theme.spacing(1),
+    textTransform: "uppercase",
+    letterSpacing: 0.3
   },
   infoText: {
     fontSize: 14,
     color: theme.colors.text,
     lineHeight: 20
   },
-  notesReadonly: {
-    fontSize: 14,
-    color: theme.colors.text,
-    lineHeight: 20
+  readonlyValue: {
+    paddingVertical: theme.spacing(2.5),
+    paddingHorizontal: theme.spacing(3),
+    borderRadius: 10,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: "hidden"
   },
   emptyFollowUps: {
     textAlign: "center",
     color: theme.colors.textSecondary,
     paddingVertical: theme.spacing(3),
+    marginBottom: theme.spacing(2)
+  },
+  proposalsSection: {
+    marginTop: theme.spacing(1),
     marginBottom: theme.spacing(2)
   }
 });

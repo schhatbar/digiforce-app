@@ -27,3 +27,27 @@ export async function listDailyTodos(date?: string): Promise<DailyTodoRow[]> {
 export async function updateTodoStatus(id: string, status: string): Promise<void> {
   await apiClient.patch(`/todos/${id}/status`, { status });
 }
+
+export interface CreateDailyManualTodoInput {
+  title: string;
+  date?: string;
+  priority?: string;
+  description?: string;
+  dueDate?: string;
+}
+
+export async function createDailyManualTodo(
+  body: CreateDailyManualTodoInput
+): Promise<DailyTodoRow> {
+  const response = await apiClient.post("/todos/daily/manual", body);
+  const data = unwrapApiData<{ todo?: Record<string, unknown> }>(response.data);
+  const r = data.todo ?? {};
+  return {
+    id: String(r._id ?? r.id),
+    title: String(r.title ?? body.title),
+    status: r.status != null ? String(r.status) : undefined,
+    priority: r.priority != null ? String(r.priority) : body.priority,
+    description:
+      r.description != null ? String(r.description) : body.description
+  };
+}

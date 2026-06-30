@@ -6,16 +6,18 @@ import { ScreenSafeArea } from "@components/ui/ScreenSafeArea";
 export type ScreenLayoutVariant = "full" | "content";
 
 const VARIANT_EDGES: Record<ScreenLayoutVariant, Edge[]> = {
-  /** Custom screen header or full-screen body (tab home, leads list, login). */
-  full: ["top", "left", "right"],
+  /** Body below a custom ScreenHeader (header clears the status bar). */
+  full: ["left", "right"],
   /** Native stack/tab header already clears the status bar. */
   content: ["left", "right"]
 };
 
 interface ScreenLayoutProps {
   children: React.ReactNode;
-  /** `full` applies top safe inset; `content` assumes a nav header handles the top. */
+  /** `full` — custom ScreenHeader; `content` — native nav header above. */
   variant?: ScreenLayoutVariant;
+  /** Override safe-area edges (e.g. `["top","left","right"]` for headerless loading). */
+  edges?: Edge[];
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,9 +25,10 @@ interface ScreenLayoutProps {
 export const ScreenLayout: React.FC<ScreenLayoutProps> = ({
   children,
   variant = "full",
+  edges,
   style
 }) => (
-  <ScreenSafeArea edges={VARIANT_EDGES[variant]} style={[styles.root, style]}>
+  <ScreenSafeArea edges={edges ?? VARIANT_EDGES[variant]} style={[styles.root, style]}>
     {children}
   </ScreenSafeArea>
 );

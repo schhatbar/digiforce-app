@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
+import { displayRef } from "@utils/displayValue";
 
 export interface EmployeeRow {
   id: string;
@@ -21,8 +22,8 @@ export async function listEmployees(params?: { search?: string }): Promise<Emplo
       id: String(r._id ?? r.id),
       name: String(user?.name ?? r.name ?? "Employee"),
       email: user?.email != null ? String(user.email) : undefined,
-      designation: designation?.title != null ? String(designation.title) : undefined,
-      department: r.department != null ? String(r.department) : undefined,
+      designation: displayRef(designation),
+      department: displayRef(r.department ?? r.departmentId),
       status: r.status != null ? String(r.status) : undefined
     };
   });
@@ -38,8 +39,8 @@ export async function getEmployee(id: string): Promise<EmployeeRow> {
     id: String(r._id ?? r.id),
     name: String(user?.name ?? r.name ?? "Employee"),
     email: user?.email != null ? String(user.email) : undefined,
-    designation: designation?.title != null ? String(designation.title) : undefined,
-    department: r.department != null ? String(r.department) : undefined,
+    designation: displayRef(designation),
+    department: displayRef(r.department ?? r.departmentId),
     status: r.status != null ? String(r.status) : undefined
   };
 }

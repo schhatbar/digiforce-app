@@ -28,7 +28,9 @@ export const SegmentedTabs: React.FC<SegmentedTabsProps> = ({
           style={[styles.tab, active && styles.tabActive]}
           onPress={() => onChange(opt.id)}
         >
-          <Text style={[styles.label, active && styles.labelActive]}>{opt.label}</Text>
+          <Text style={[styles.label, active && styles.labelActive, options.length > 2 && styles.labelCompact]}>
+            {opt.label}
+          </Text>
           {opt.badge != null && opt.badge > 0 ? (
             <View style={[styles.badge, active && styles.badgeActive]}>
               <Text style={[styles.badgeText, active && styles.badgeTextActive]}>
@@ -71,6 +73,9 @@ const styles = StyleSheet.create({
   },
   labelActive: {
     color: "#FFFFFF"
+  },
+  labelCompact: {
+    fontSize: 12
   },
   badge: {
     minWidth: 20,

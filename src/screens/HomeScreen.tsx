@@ -1,29 +1,25 @@
 import React, { useCallback } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { StyleSheet, Text, View } from "react-native";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { MenuModuleCard } from "@components/home/MenuModuleCard";
 import { useMobileMenu } from "@hooks/useMobileMenu";
-import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { useRootStackNavigation, navigateRootStack } from "@hooks/useRootStackNavigation";
 import type { MobileMenuItem } from "@config/mobileMenuConfig";
-import type { RootStackParamList } from "@navigation/routes";
+import { COMPANY_TAGLINE } from "@config/appConfig";
 import { theme } from "@theme/theme";
 
 export const HomeScreen: React.FC = () => {
-  const tabNavigation = useNavigation();
+  const rootNavigation = useRootStackNavigation();
   const { sections, hasImplementedModule, hasPendingModule } = useMobileMenu();
-  const { tabBarHeight } = useLayoutInsets();
 
   const openModule = useCallback(
     (item: MobileMenuItem) => {
       if (!item.implemented || item.route == null) return;
-      const parent = tabNavigation.getParent();
-      if (parent == null) return;
-      (parent as NativeStackNavigationProp<RootStackParamList>).navigate(item.route);
+      navigateRootStack(rootNavigation, item.route);
     },
-    [tabNavigation]
+    [rootNavigation]
   );
 
   return (
@@ -31,12 +27,11 @@ export const HomeScreen: React.FC = () => {
       <View style={styles.container}>
         <ScreenHeader
         title="Home"
-        subtitle="Modules available for your role"
+        subtitle={COMPANY_TAGLINE}
         icon="home-outline"
+        showBack={false}
       />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: tabBarHeight + 16 }]}
-      >
+      <ScreenScrollView contentContainerStyle={styles.content}>
         {!hasImplementedModule && hasPendingModule ? (
           <View style={styles.banner}>
             <Text style={styles.bannerTitle}>Mobile access pending</Text>
@@ -70,7 +65,7 @@ export const HomeScreen: React.FC = () => {
             ))}
           </View>
         ))}
-      </ScrollView>
+      </ScreenScrollView>
       </View>
     </ScreenLayout>
   );

@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
+import { displayRef } from "@utils/displayValue";
 
 export interface JobRow {
   id: string;
@@ -23,7 +24,7 @@ export async function listJobs(params?: {
     return {
       id: String(r._id ?? r.id),
       title: String(r.title ?? "Job"),
-      department: r.department != null ? String(r.department) : undefined,
+      department: displayRef(r.department),
       location: r.location != null ? String(r.location) : undefined,
       status: r.status != null ? String(r.status) : undefined,
       applicationCount:
@@ -39,16 +40,59 @@ export async function getJob(id: string): Promise<JobRow & { description?: strin
   return {
     id: String(job._id ?? job.id),
     title: String(job.title ?? "Job"),
-    department: job.department != null ? String(job.department) : undefined,
+    department: displayRef(job.department),
     location: job.location != null ? String(job.location) : undefined,
     status: job.status != null ? String(job.status) : undefined,
     description: job.description != null ? String(job.description) : undefined
   };
 }
 
-export async function getRecruitmentDashboardStats(): Promise<Record<string, number>> {
+export interface RecentCandidateRow {
+  id: string;
+  name: string;
+  email?: string;
+  status?: string;
+  location?: string;
+  createdAt?: string;
+}
+
+export interface RecruitmentDashboardStats {
+  total: number;
+  byStatus: Record<string, number>;
+  recentCandidates: RecentCandidateRow[];
+}
+
+function mapRecentCandidate(raw: unknown): RecentCandidateRow {
+  const r = raw as Record<string, unknown>;
+  return {
+    id: String(r._id ?? r.id ?? r.email ?? r.name ?? ""),
+    name: String(r.name ?? "Candidate"),
+    email: r.email != null ? String(r.email) : undefined,
+    status: r.status != null ? String(r.status) : undefined,
+    location: r.location != null ? String(r.location) : undefined,
+    createdAt: r.createdAt != null ? String(r.createdAt) : undefined
+  };
+}
+
+export async function getRecruitmentDashboardStats(): Promise<RecruitmentDashboardStats> {
   const response = await apiClient.get("/dashboard/stats");
   const data = unwrapApiData<Record<string, unknown>>(response.data);
-  const stats = (data.stats ?? data) as Record<string, number>;
-  return stats;
+  const stats = (data.stats ?? data) as Record<string, unknown>;
+  const byStatusRaw = stats.byStatus;
+  const byStatus: Record<string, number> = {};
+  if (byStatusRaw != null && typeof byStatusRaw === "object" && !Array.isArray(byStatusRaw)) {
+    for (const [key, value] of Object.entries(byStatusRaw as Record<string, unknown>)) {
+      const n = Number(value);
+      if (Number.isFinite(n)) byStatus[key] = n;
+    }
+  }
+  const recentRaw = stats.recentCandidates;
+  const recentCandidates = Array.isArray(recentRaw)
+    ? recentRaw.map(mapRecentCandidate).filter(c => c.id !== "")
+    : [];
+  return {
+    total: Number(stats.total) || 0,
+    byStatus,
+    recentCandidates
+  };
 }

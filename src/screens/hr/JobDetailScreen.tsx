@@ -1,12 +1,15 @@
 import React from "react";
-import { useRoute, RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { getJob } from "@api/jobsApi";
+import { AppButton } from "@components/ui/AppButton";
 import { EntityDetailScreen } from "@components/ui/EntityDetailScreen";
 import type { RootStackParamList } from "@navigation/routes";
 
 export const JobDetailScreen: React.FC = () => {
   const { jobId } = useRoute<RouteProp<RootStackParamList, "JobDetail">>().params;
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { data, isLoading } = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => getJob(jobId)
@@ -21,6 +24,13 @@ export const JobDetailScreen: React.FC = () => {
         { label: "Status", value: data?.status },
         { label: "Description", value: data?.description }
       ]}
+      actions={
+        <AppButton
+          label="View applications"
+          onPress={() => navigation.navigate("ApplicationsList", { jobId })}
+          variant="outline"
+        />
+      }
     />
   );
 };

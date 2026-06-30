@@ -1,10 +1,11 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { getDesignationTree, type DesignationNode } from "@api/employeesApi";
 import { AppCard } from "@components/ui/AppCard";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { theme } from "@theme/theme";
 
@@ -33,7 +34,7 @@ export const DesignationHierarchyScreen: React.FC = () => {
   }
   return (
     <ScreenLayout>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScreenScrollView contentContainerStyle={styles.content}>
         <ScreenHeader title="Designation Hierarchy" subtitle="Read-only tree" icon="git-network-outline" />
         <AppCard>
           {data.length === 0 ? (
@@ -42,7 +43,7 @@ export const DesignationHierarchyScreen: React.FC = () => {
             data.map(node => <TreeNode key={node.id} node={node} depth={0} />)
           )}
         </AppCard>
-      </ScrollView>
+      </ScreenScrollView>
     </ScreenLayout>
   );
 };

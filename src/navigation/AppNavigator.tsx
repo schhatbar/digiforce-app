@@ -22,6 +22,10 @@ import { ClientsListScreen } from "@screens/sales/ClientsListScreen";
 import { ClientDetailScreen } from "@screens/sales/ClientDetailScreen";
 import { CreateClientScreen } from "@screens/sales/CreateClientScreen";
 import { ClientFeedbackDashboardScreen } from "@screens/sales/ClientFeedbackDashboardScreen";
+import { ProposalsListScreen } from "@screens/sales/ProposalsListScreen";
+import { ProposalDetailScreen } from "@screens/sales/ProposalDetailScreen";
+import { CreateEditProposalScreen } from "@screens/sales/CreateEditProposalScreen";
+import { SendProposalScreen } from "@screens/sales/SendProposalScreen";
 import { MarketingPortfoliosScreen } from "@screens/sales/MarketingPortfoliosScreen";
 import { PortfolioDetailScreen } from "@screens/sales/PortfolioDetailScreen";
 import { HrHubScreen } from "@screens/hr/HrHubScreen";
@@ -32,11 +36,13 @@ import { CandidateDetailScreen } from "@screens/hr/CandidateDetailScreen";
 import { RecruitmentDashboardScreen } from "@screens/hr/RecruitmentDashboardScreen";
 import { InterviewsListScreen } from "@screens/hr/InterviewsListScreen";
 import { InterviewDetailScreen } from "@screens/hr/InterviewDetailScreen";
+import { ScheduleInterviewScreen } from "@screens/hr/ScheduleInterviewScreen";
 import { LeaveManagementScreen } from "@screens/hr/LeaveManagementScreen";
 import { EmployeesListScreen } from "@screens/hr/EmployeesListScreen";
 import { EmployeeDetailScreen } from "@screens/hr/EmployeeDetailScreen";
 import { DesignationHierarchyScreen } from "@screens/hr/DesignationHierarchyScreen";
 import { InternOnboardingTeamScreen } from "@screens/hr/InternOnboardingTeamScreen";
+import { InternOnboardingDetailScreen } from "@screens/hr/InternOnboardingDetailScreen";
 import {
   AnalyticsSummaryScreen,
   LeaveReportsScreen,
@@ -46,10 +52,13 @@ import { WorkHubScreen } from "@screens/work/WorkHubScreen";
 import { AttendanceScreen } from "@screens/work/AttendanceScreen";
 import { DailyTodoScreen } from "@screens/work/DailyTodoScreen";
 import { MyLeavesScreen } from "@screens/work/MyLeavesScreen";
+import { MyPayslipsScreen } from "@screens/hr/MyPayslipsScreen";
 import { TasksListScreen } from "@screens/work/TasksListScreen";
 import { TimesheetsScreen } from "@screens/work/TimesheetsScreen";
 import { MyReviewsScreen } from "@screens/work/MyReviewsScreen";
 import { TeamReviewsScreen } from "@screens/work/TeamReviewsScreen";
+import { ReviewDetailScreen } from "@screens/work/ReviewDetailScreen";
+import { TaskDetailScreen } from "@screens/work/TaskDetailScreen";
 import { MyPointsScreen } from "@screens/work/MyPointsScreen";
 import { MyInternOnboardingScreen } from "@screens/work/MyInternOnboardingScreen";
 import { getDefaultHomeTab } from "@utils/defaultHomeTab";
@@ -174,6 +183,7 @@ const MainTabs: React.FC = () => {
           component={ProfileScreen}
           options={{
             title: "Profile",
+            headerShown: false,
             tabBarIcon: tabIcon("person-circle-outline"),
             tabBarLabel: "Profile"
           }}
@@ -187,24 +197,42 @@ function stackScreen(
   name: keyof RootStackParamList,
   component: React.ComponentType,
   title: string,
-  headerShown = true
+  headerShown = true,
+  statusBarHeight: number
 ) {
   return (
     <RootStack.Screen
       key={name}
       name={name}
       component={component}
-      options={{ headerShown, title, headerBackTitle: "Back" }}
+      options={{
+        headerShown,
+        title,
+        headerBackTitle: "Back",
+        headerStatusBarHeight: statusBarHeight,
+        headerStyle: {
+          backgroundColor: theme.colors.surface,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border
+        },
+        headerTintColor: theme.colors.primary,
+        headerTitleStyle: { fontWeight: "700", fontSize: 17, color: theme.colors.text }
+      }}
     />
   );
 }
 
 export const AppNavigator: React.FC = () => {
   const { user, initialized } = useAuth();
+  const { insets } = useLayoutInsets();
   const {
     canViewPortalOverview,
     canViewLeads,
     canManageLeads,
+    canViewProposals,
+    canCreateProposal,
+    canUpdateProposal,
+    canSendProposal,
     canViewClients,
     canCreateClients,
     canViewMarketing,
@@ -214,6 +242,7 @@ export const AppNavigator: React.FC = () => {
     canViewCandidates,
     canViewRecruitmentDashboard,
     canViewInterviews,
+    canCreateInterview,
     canViewLeaveManagement,
     canViewEmployees,
     canViewDesignationTree,
@@ -224,6 +253,7 @@ export const AppNavigator: React.FC = () => {
     canViewAttendance,
     canViewDailyTodo,
     canViewMyLeaves,
+    canViewMyPayslips,
     canViewTasks,
     canViewTimesheets,
     canViewMyReviews,
@@ -234,7 +264,7 @@ export const AppNavigator: React.FC = () => {
 
   if (!initialized) {
     return (
-      <ScreenLayout>
+      <ScreenLayout edges={["top", "left", "right"]}>
         <View style={styles.bootCenter}>
           <ActivityIndicator color={theme.colors.primary} size="large" />
         </View>
@@ -260,20 +290,36 @@ export const AppNavigator: React.FC = () => {
         <>
           <RootStack.Screen name="Main" component={MainTabs} />
           {canViewPortalOverview
-            ? stackScreen("PortalOverview", DashboardScreen, "Portal overview")
+            ? stackScreen("PortalOverview", DashboardScreen, "Portal overview", false, insets.top)
             : null}
           {canViewLeads ? (
             <>
-              {stackScreen("SalesLeadsList", SalesLeadsListScreen, "Sales Leads", false)}
-              {stackScreen("LeadDetail", LeadDetailScreen, "Lead details")}
-              {canManageLeads ? stackScreen("CreateLead", CreateLeadScreen, "New lead") : null}
+              {stackScreen("SalesLeadsList", SalesLeadsListScreen, "Sales Leads", false, insets.top)}
+              {stackScreen("LeadDetail", LeadDetailScreen, "Lead details", true, insets.top)}
+              {canManageLeads
+                ? stackScreen("CreateLead", CreateLeadScreen, "New lead", true, insets.top)
+                : null}
+            </>
+          ) : null}
+          {canViewProposals ? (
+            <>
+              {stackScreen("ProposalsList", ProposalsListScreen, "Proposals", false, insets.top)}
+              {stackScreen("ProposalDetail", ProposalDetailScreen, "Proposal", false, insets.top)}
+              {(canCreateProposal || canUpdateProposal)
+                ? stackScreen("CreateEditProposal", CreateEditProposalScreen, "Proposal", false, insets.top)
+                : null}
+              {canSendProposal
+                ? stackScreen("SendProposal", SendProposalScreen, "Send proposal", false, insets.top)
+                : null}
             </>
           ) : null}
           {canViewClients ? (
             <>
-              {stackScreen("ClientsList", ClientsListScreen, "Clients", false)}
-              {stackScreen("ClientDetail", ClientDetailScreen, "Client")}
-              {canCreateClients ? stackScreen("CreateClient", CreateClientScreen, "New client") : null}
+              {stackScreen("ClientsList", ClientsListScreen, "Clients", false, insets.top)}
+              {stackScreen("ClientDetail", ClientDetailScreen, "Client", false, insets.top)}
+              {canCreateClients
+                ? stackScreen("CreateClient", CreateClientScreen, "New client", true, insets.top)
+                : null}
             </>
           ) : null}
           {canViewClientFeedbackDashboard
@@ -281,88 +327,168 @@ export const AppNavigator: React.FC = () => {
                 "ClientFeedbackDashboard",
                 ClientFeedbackDashboardScreen,
                 "Client Feedback",
-                false
+                false,
+                insets.top
               )
             : null}
           {canViewMarketing ? (
             <>
-              {stackScreen("MarketingPortfolios", MarketingPortfoliosScreen, "Marketing", false)}
-              {stackScreen("PortfolioDetail", PortfolioDetailScreen, "Portfolio")}
+              {stackScreen(
+                "MarketingPortfolios",
+                MarketingPortfoliosScreen,
+                "Marketing",
+                false,
+                insets.top
+              )}
+              {stackScreen("PortfolioDetail", PortfolioDetailScreen, "Portfolio", false, insets.top)}
             </>
           ) : null}
           {canViewApplications
-            ? stackScreen("ApplicationsList", ApplicationsListScreen, "Applications", false)
+            ? stackScreen(
+                "ApplicationsList",
+                ApplicationsListScreen,
+                "Applications",
+                false,
+                insets.top
+              )
             : null}
           {canViewApplications
-            ? stackScreen("ApplicationDetails", ApplicationDetailsScreen, "Application")
+            ? stackScreen(
+                "ApplicationDetails",
+                ApplicationDetailsScreen,
+                "Application",
+                true,
+                insets.top
+              )
             : null}
           {canViewJobs ? (
             <>
-              {stackScreen("JobsList", JobsListScreen, "Jobs", false)}
-              {stackScreen("JobDetail", JobDetailScreen, "Job")}
+              {stackScreen("JobsList", JobsListScreen, "Jobs", false, insets.top)}
+              {stackScreen("JobDetail", JobDetailScreen, "Job", true, insets.top)}
             </>
           ) : null}
           {canViewCandidates ? (
             <>
-              {stackScreen("CandidatesList", CandidatesListScreen, "Candidates", false)}
-              {stackScreen("CandidateDetail", CandidateDetailScreen, "Candidate")}
+              {stackScreen("CandidatesList", CandidatesListScreen, "Candidates", false, insets.top)}
+              {stackScreen("CandidateDetail", CandidateDetailScreen, "Candidate", false, insets.top)}
             </>
           ) : null}
           {canViewRecruitmentDashboard
-            ? stackScreen("RecruitmentDashboard", RecruitmentDashboardScreen, "Recruitment", false)
+            ? stackScreen(
+                "RecruitmentDashboard",
+                RecruitmentDashboardScreen,
+                "Recruitment",
+                false,
+                insets.top
+              )
             : null}
           {canViewInterviews ? (
             <>
-              {stackScreen("InterviewsList", InterviewsListScreen, "Interviews", false)}
-              {stackScreen("InterviewDetail", InterviewDetailScreen, "Interview")}
+              {stackScreen("InterviewsList", InterviewsListScreen, "Interviews", false, insets.top)}
+              {stackScreen("InterviewDetail", InterviewDetailScreen, "Interview", false, insets.top)}
             </>
           ) : null}
+          {canCreateInterview
+            ? stackScreen(
+                "ScheduleInterview",
+                ScheduleInterviewScreen,
+                "Schedule Interview",
+                false,
+                insets.top
+              )
+            : null}
           {canViewLeaveManagement
-            ? stackScreen("LeaveManagement", LeaveManagementScreen, "Leave Management", false)
+            ? stackScreen(
+                "LeaveManagement",
+                LeaveManagementScreen,
+                "Leave Management",
+                false,
+                insets.top
+              )
             : null}
           {canViewEmployees ? (
             <>
-              {stackScreen("EmployeesList", EmployeesListScreen, "Employees", false)}
-              {stackScreen("EmployeeDetail", EmployeeDetailScreen, "Employee")}
+              {stackScreen("EmployeesList", EmployeesListScreen, "Employees", false, insets.top)}
+              {stackScreen("EmployeeDetail", EmployeeDetailScreen, "Employee", false, insets.top)}
             </>
           ) : null}
           {canViewDesignationTree
-            ? stackScreen("DesignationHierarchy", DesignationHierarchyScreen, "Designation", false)
+            ? stackScreen(
+                "DesignationHierarchy",
+                DesignationHierarchyScreen,
+                "Designation",
+                false,
+                insets.top
+              )
             : null}
-          {canViewOnboardingTeam
-            ? stackScreen("InternOnboardingTeam", InternOnboardingTeamScreen, "Onboarding", false)
-            : null}
+          {canViewOnboardingTeam ? (
+            <>
+              {stackScreen(
+                "InternOnboardingTeam",
+                InternOnboardingTeamScreen,
+                "Onboarding",
+                false,
+                insets.top
+              )}
+              {stackScreen(
+                "InternOnboardingDetail",
+                InternOnboardingDetailScreen,
+                "Intern program",
+                false,
+                insets.top
+              )}
+            </>
+          ) : null}
           {canViewLeaveReports
-            ? stackScreen("LeaveReports", LeaveReportsScreen, "Leave Reports", false)
+            ? stackScreen("LeaveReports", LeaveReportsScreen, "Leave Reports", false, insets.top)
             : null}
           {canViewAnalytics
-            ? stackScreen("AnalyticsSummary", AnalyticsSummaryScreen, "Analytics", false)
+            ? stackScreen("AnalyticsSummary", AnalyticsSummaryScreen, "Analytics", false, insets.top)
             : null}
           {canViewUserActivity
-            ? stackScreen("UserActivitySummary", UserActivitySummaryScreen, "User Activity", false)
+            ? stackScreen(
+                "UserActivitySummary",
+                UserActivitySummaryScreen,
+                "User Activity",
+                false,
+                insets.top
+              )
             : null}
           {canViewAttendance
-            ? stackScreen("AttendanceScreen", AttendanceScreen, "Attendance", false)
+            ? stackScreen("AttendanceScreen", AttendanceScreen, "Attendance", false, insets.top)
             : null}
           {canViewDailyTodo
-            ? stackScreen("DailyTodoScreen", DailyTodoScreen, "Daily Todo", false)
+            ? stackScreen("DailyTodoScreen", DailyTodoScreen, "Daily Todo", false, insets.top)
             : null}
           {canViewMyLeaves
-            ? stackScreen("MyLeavesScreen", MyLeavesScreen, "My Leaves", false)
+            ? stackScreen("MyLeavesScreen", MyLeavesScreen, "My Leaves", false, insets.top)
             : null}
-          {canViewTasks ? stackScreen("TasksList", TasksListScreen, "Tasks", false) : null}
+          {canViewMyPayslips
+            ? stackScreen("MyPayslipsScreen", MyPayslipsScreen, "My Payslips", false, insets.top)
+            : null}
+          {canViewTasks ? (
+            <>
+              {stackScreen("TasksList", TasksListScreen, "Tasks", false, insets.top)}
+              {stackScreen("TaskDetail", TaskDetailScreen, "Task", false, insets.top)}
+            </>
+          ) : null}
           {canViewTimesheets
-            ? stackScreen("TimesheetsScreen", TimesheetsScreen, "Timesheets", false)
+            ? stackScreen("TimesheetsScreen", TimesheetsScreen, "Timesheets", false, insets.top)
             : null}
           {canViewMyReviews
-            ? stackScreen("MyReviewsScreen", MyReviewsScreen, "My Reviews", false)
+            ? stackScreen("MyReviewsScreen", MyReviewsScreen, "My Reviews", false, insets.top)
             : null}
           {canViewTeamReviews
-            ? stackScreen("TeamReviewsScreen", TeamReviewsScreen, "Team Reviews", false)
+            ? stackScreen("TeamReviewsScreen", TeamReviewsScreen, "Team Reviews", false, insets.top)
             : null}
-          {canViewMyPoints ? stackScreen("MyPointsScreen", MyPointsScreen, "My Points", false) : null}
+          {canViewMyReviews || canViewTeamReviews
+            ? stackScreen("ReviewDetail", ReviewDetailScreen, "Review", false, insets.top)
+            : null}
+          {canViewMyPoints
+            ? stackScreen("MyPointsScreen", MyPointsScreen, "My Points", false, insets.top)
+            : null}
           {canViewOnboardingMine
-            ? stackScreen("MyInternOnboarding", MyInternOnboardingScreen, "My Program", false)
+            ? stackScreen("MyInternOnboarding", MyInternOnboardingScreen, "My Program", false, insets.top)
             : null}
         </>
       )}

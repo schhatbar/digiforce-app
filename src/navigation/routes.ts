@@ -10,8 +10,8 @@ export type RootStackParamList = {
   CreateClient: undefined;
   ClientFeedbackDashboard: undefined;
   MarketingPortfolios: undefined;
-  PortfolioDetail: { portfolioId: string };
-  ApplicationsList: undefined;
+  PortfolioDetail: { portfolioId: string; clientName?: string; platform?: string };
+  ApplicationsList: { jobId?: string } | undefined;
   ApplicationDetails: { applicationId: string };
   JobsList: undefined;
   JobDetail: { jobId: string };
@@ -20,6 +20,10 @@ export type RootStackParamList = {
   RecruitmentDashboard: undefined;
   InterviewsList: undefined;
   InterviewDetail: { interviewId: string };
+  ScheduleInterview: { applicationId?: string } | undefined;
+  ReviewDetail: { reviewId: string; team?: boolean };
+  TaskDetail: { taskId: string };
+  InternOnboardingDetail: { userId: string; name?: string };
   LeaveManagement: undefined;
   EmployeesList: undefined;
   EmployeeDetail: { employeeId: string };
@@ -31,12 +35,17 @@ export type RootStackParamList = {
   AttendanceScreen: undefined;
   DailyTodoScreen: undefined;
   MyLeavesScreen: undefined;
+  MyPayslipsScreen: undefined;
   TasksList: undefined;
   TimesheetsScreen: undefined;
   MyReviewsScreen: undefined;
   TeamReviewsScreen: undefined;
   MyPointsScreen: undefined;
   MyInternOnboarding: undefined;
+  ProposalsList: undefined;
+  ProposalDetail: { proposalId: string };
+  CreateEditProposal: { proposalId?: string; leadId?: string } | undefined;
+  SendProposal: { proposalId: string };
 };
 
 export type MainTabParamList = {

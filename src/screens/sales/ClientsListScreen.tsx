@@ -3,6 +3,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { listClients } from "@api/clientsApi";
+import { getApiErrorMessage } from "@api/client";
 import { EntityListScreen } from "@components/ui/EntityListScreen";
 import { FloatingActionButton } from "@components/ui/FloatingActionButton";
 import { EmptyState } from "@components/ui/EmptyState";
@@ -16,7 +17,7 @@ export const ClientsListScreen: React.FC = () => {
   const { canViewClients, canCreateClients } = usePermissions();
   const { fabBottom } = useLayoutInsets();
   const [search, setSearch] = useState("");
-  const { data, isLoading, isRefetching, refetch } = useQuery({
+  const { data, isLoading, isRefetching, isError, error, refetch } = useQuery({
     queryKey: ["clients", search],
     queryFn: () => listClients({ search: search.trim() || undefined, limit: 50 }),
     enabled: canViewClients
@@ -47,11 +48,15 @@ export const ClientsListScreen: React.FC = () => {
         items={items}
         isLoading={isLoading}
         isRefetching={isRefetching}
+        isError={isError}
+        errorMessage={getApiErrorMessage(error, "Could not load clients.")}
+        onRetry={() => void refetch()}
         onRefresh={() => void refetch()}
         onPressItem={id => navigation.navigate("ClientDetail", { clientId: id })}
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search clients..."
+        hasFab={canCreateClients}
       />
       {canCreateClients ? (
         <FloatingActionButton

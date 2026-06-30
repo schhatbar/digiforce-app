@@ -1,11 +1,12 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { AppCard } from "@components/ui/AppCard";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { EmptyState } from "@components/ui/EmptyState";
-import { useLayoutInsets } from "@hooks/useLayoutInsets";
+import { displayText } from "@utils/displayValue";
 import { theme } from "@theme/theme";
 
 export interface DetailField {
@@ -30,8 +31,6 @@ export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
   errorMessage,
   actions
 }) => {
-  const { insets } = useLayoutInsets();
-
   if (isLoading) {
     return (
       <ScreenLayout>
@@ -50,18 +49,18 @@ export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
 
   return (
     <ScreenLayout variant="content">
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+      <ScreenScrollView contentContainerStyle={styles.content}>
         <ScreenHeader title={title} subtitle={subtitle} />
         <AppCard>
           {fields.map(field => (
             <View key={field.label} style={styles.field}>
               <Text style={styles.label}>{field.label}</Text>
-              <Text style={styles.value}>{field.value?.trim() ? field.value : "—"}</Text>
+              <Text style={styles.value}>{displayText(field.value)}</Text>
             </View>
           ))}
         </AppCard>
         {actions}
-      </ScrollView>
+      </ScreenScrollView>
     </ScreenLayout>
   );
 };

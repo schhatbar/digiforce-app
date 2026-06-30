@@ -1,12 +1,14 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { displayText } from "@utils/displayValue";
 import { theme } from "@theme/theme";
 
 interface KpiCardProps {
   label: string;
-  value: number | string;
+  value: unknown;
   subtitle?: string;
   accent?: string;
+  tint?: string;
   onPress?: () => void;
 }
 
@@ -15,13 +17,25 @@ export const KpiCard: React.FC<KpiCardProps> = ({
   value,
   subtitle,
   accent = theme.colors.primaryDark,
+  tint,
   onPress
 }) => {
+  const cardStyle = [
+    styles.card,
+    tint != null
+      ? {
+          borderTopWidth: 3,
+          borderTopColor: tint,
+          backgroundColor: `${tint}0A`
+        }
+      : null
+  ];
+
   const content = (
-    <View style={styles.card}>
+    <View style={cardStyle}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={[styles.value, { color: accent }]}>{value}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      <Text style={[styles.value, { color: accent }]}>{displayText(value, "0")}</Text>
+      {subtitle ? <Text style={styles.subtitle}>{displayText(subtitle)}</Text> : null}
     </View>
   );
 
@@ -39,12 +53,14 @@ export const KpiCard: React.FC<KpiCardProps> = ({
 const styles = StyleSheet.create({
   wrap: {
     flex: 1,
-    minWidth: "46%"
+    flexBasis: 0,
+    alignSelf: "stretch"
   },
   pressed: {
     opacity: 0.9
   },
   card: {
+    flex: 1,
     backgroundColor: theme.colors.surface,
     borderRadius: 14,
     borderWidth: 1,

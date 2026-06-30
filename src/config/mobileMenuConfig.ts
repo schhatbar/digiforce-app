@@ -42,13 +42,41 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
   },
   {
     id: "sales-leads",
-    label: "Leads (SPANCO)",
+    label: "Leads",
     sectionId: "sales",
     sectionTitle: "Sales",
     permissions: ["sales.leads.view", "sales.leads.manage"],
     icon: "people-outline",
     implemented: true,
     route: "SalesLeadsList"
+  },
+  {
+    id: "sales-proposals",
+    label: "Proposals",
+    sectionId: "sales",
+    sectionTitle: "Sales",
+    permission: "sales.proposals.view",
+    icon: "document-text-outline",
+    implemented: true,
+    route: "ProposalsList"
+  },
+  {
+    id: "ovp",
+    label: "Order verification (OVP)",
+    sectionId: "sales",
+    sectionTitle: "Sales",
+    permission: "ovp.view",
+    icon: "shield-checkmark-outline",
+    implemented: false
+  },
+  {
+    id: "department-tasks",
+    label: "Department tasks",
+    sectionId: "sales",
+    sectionTitle: "Sales",
+    permissions: ["operations.tasks.view.team", "operations.tasks.view.mine"],
+    icon: "construct-outline",
+    implemented: false
   },
   {
     id: "clients",

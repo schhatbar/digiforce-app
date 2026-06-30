@@ -7,32 +7,97 @@ export interface TaskRow {
   status?: string;
   priority?: string;
   dueDate?: string;
+  description?: string;
+  assigneeNames?: string[];
 }
 
 export interface TimeLogRow {
   id: string;
+  taskId?: string;
   taskTitle?: string;
   minutes?: number;
   loggedAt?: string;
+  workDate?: string;
   notes?: string;
+  userName?: string;
+}
+
+const taskListCache = new Map<string, TaskRow>();
+
+function cacheTasks(tasks: TaskRow[]): void {
+  tasks.forEach(task => taskListCache.set(task.id, task));
+}
+
+function mapTaskRow(row: unknown): TaskRow {
+  const r = row as Record<string, unknown>;
+  const assignees = r.assignees as Array<Record<string, unknown>> | undefined;
+  return {
+    id: String(r._id ?? r.id),
+    title: String(r.title ?? "Task"),
+    status: r.status != null ? String(r.status) : undefined,
+    priority: r.priority != null ? String(r.priority) : undefined,
+    dueDate: r.dueDate != null ? String(r.dueDate) : undefined,
+    description: r.description != null ? String(r.description) : undefined,
+    assigneeNames: assignees?.map(a => String(a.name ?? a.email ?? "User"))
+  };
+}
+
+function mapTimeLogRow(row: unknown): TimeLogRow {
+  const r = row as Record<string, unknown>;
+  const task = r.taskId as Record<string, unknown> | undefined;
+  const user = r.userId as Record<string, unknown> | undefined;
+  return {
+    id: String(r._id ?? r.id),
+    taskId: task?._id != null ? String(task._id) : r.taskId != null ? String(r.taskId) : undefined,
+    taskTitle: task?.title != null ? String(task.title) : undefined,
+    minutes: typeof r.minutes === "number" ? r.minutes : undefined,
+    loggedAt: r.createdAt != null ? String(r.createdAt) : undefined,
+    workDate: r.workDate != null ? String(r.workDate) : undefined,
+    notes: r.note != null ? String(r.note) : r.notes != null ? String(r.notes) : undefined,
+    userName: user?.name != null ? String(user.name) : undefined
+  };
 }
 
 export async function listTasks(params?: {
   status?: string;
   assignee?: string;
+  priority?: string;
+  dueDateFrom?: string;
+  dueDateTo?: string;
 }): Promise<TaskRow[]> {
   const response = await apiClient.get("/tasks", { params });
   const data = unwrapApiData<{ tasks?: unknown[] }>(response.data);
-  return (data.tasks ?? []).map(row => {
-    const r = row as Record<string, unknown>;
-    return {
-      id: String(r._id ?? r.id),
-      title: String(r.title ?? "Task"),
-      status: r.status != null ? String(r.status) : undefined,
-      priority: r.priority != null ? String(r.priority) : undefined,
-      dueDate: r.dueDate != null ? String(r.dueDate) : undefined
-    };
-  });
+  const tasks = (data.tasks ?? []).map(mapTaskRow);
+  cacheTasks(tasks);
+  return tasks;
+}
+
+export async function getTask(id: string): Promise<TaskRow | null> {
+  const cached = taskListCache.get(id);
+  if (cached) return cached;
+
+  const tasks = await listTasks();
+  return tasks.find(task => task.id === id) ?? null;
+}
+
+export interface UpdateTaskInput {
+  title?: string;
+  description?: string;
+  assignees?: string[];
+  dueDate?: string;
+  priority?: string;
+  status?: string;
+  labels?: string[];
+  storyPoints?: number;
+  epic?: string;
+}
+
+export async function updateTask(id: string, body: UpdateTaskInput): Promise<TaskRow> {
+  const response = await apiClient.patch(`/tasks/${id}`, body);
+  const data = unwrapApiData<{ task?: unknown }>(response.data);
+  const mapped = mapTaskRow(data.task ?? {});
+  cacheTasks([mapped]);
+  return mapped;
 }
 
 export async function getMyTimeLogReport(params?: {
@@ -42,15 +107,33 @@ export async function getMyTimeLogReport(params?: {
   const response = await apiClient.get("/tasks/time-logs/report", { params });
   const data = unwrapApiData<{ logs?: unknown[]; entries?: unknown[] }>(response.data);
   const rows = data.logs ?? data.entries ?? [];
-  return rows.map(row => {
-    const r = row as Record<string, unknown>;
-    const task = r.taskId as Record<string, unknown> | undefined;
-    return {
-      id: String(r._id ?? r.id),
-      taskTitle: task?.title != null ? String(task.title) : undefined,
-      minutes: typeof r.minutes === "number" ? r.minutes : undefined,
-      loggedAt: r.loggedAt != null ? String(r.loggedAt) : undefined,
-      notes: r.notes != null ? String(r.notes) : undefined
-    };
-  });
+  return rows.map(mapTimeLogRow);
+}
+
+export async function listTaskTimeLogs(taskId: string): Promise<{
+  logs: TimeLogRow[];
+  totalMinutes: number;
+}> {
+  const response = await apiClient.get(`/tasks/${taskId}/time-logs`);
+  const data = unwrapApiData<{ logs?: unknown[]; totalMinutes?: number }>(response.data);
+  const logs = (data.logs ?? []).map(mapTimeLogRow);
+  return {
+    logs,
+    totalMinutes: data.totalMinutes ?? logs.reduce((sum, l) => sum + (l.minutes ?? 0), 0)
+  };
+}
+
+export interface CreateTaskTimeLogInput {
+  workDate: string;
+  minutes: number;
+  note: string;
+}
+
+export async function createTaskTimeLog(
+  taskId: string,
+  body: CreateTaskTimeLogInput
+): Promise<TimeLogRow> {
+  const response = await apiClient.post(`/tasks/${taskId}/time-logs`, body);
+  const data = unwrapApiData<{ log?: unknown }>(response.data);
+  return mapTimeLogRow(data.log ?? {});
 }

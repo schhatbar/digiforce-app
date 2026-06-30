@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { FollowUpType, LeadType, SalesFollowUp, SalesLead, SpancoStage } from "@types/domain";
+import type { FollowUpType, LeadType, MeetingMode, SalesFollowUp, SalesLead, SpancoStage } from "@types/domain";
 import { unwrapApiData } from "@utils/apiResponse";
 import { mapApiFollowUp, mapApiLead } from "@utils/mapSales";
 
@@ -70,8 +70,57 @@ export async function getLeadsKanban(params?: LeadsListParams): Promise<KanbanDa
   return mapKanbanPayload(data);
 }
 
-export async function getSalesUserPicker(): Promise<SalesPickerUser[]> {
-  const response = await apiClient.get("/sales/users/picker");
+export async function getBookingStatus(): Promise<LeadBookingStatus> {
+  const response = await apiClient.get("/sales/leads/booking-status");
+  const data = unwrapApiData<Record<string, unknown>>(response.data);
+  return {
+    blocked: Boolean(data.blocked),
+    overdueLeadCount: typeof data.overdueLeadCount === "number" ? data.overdueLeadCount : 0,
+    overdueFollowUpCount:
+      typeof data.overdueFollowUpCount === "number" ? data.overdueFollowUpCount : 0,
+    overdueLeads: Array.isArray(data.overdueLeads)
+      ? data.overdueLeads.map(row => {
+          const r = row as Record<string, unknown>;
+          return {
+            id: String(r.id ?? ""),
+            companyName: String(r.companyName ?? "Lead"),
+            followUpAt: r.followUpAt != null ? String(r.followUpAt) : null
+          };
+        })
+      : [],
+    overdueFollowUps: Array.isArray(data.overdueFollowUps)
+      ? data.overdueFollowUps.map(row => {
+          const r = row as Record<string, unknown>;
+          return {
+            id: String(r.id ?? ""),
+            leadId: r.leadId != null ? String(r.leadId) : null,
+            dueAt: r.dueAt != null ? String(r.dueAt) : null
+          };
+        })
+      : []
+  };
+}
+
+export interface SalesUserPickerParams {
+  /** When true (default), only users with sales-related roles. */
+  salesOnly?: boolean;
+  q?: string;
+  /** Keep selected users visible even if they fall outside the sales filter. */
+  includeIds?: string[];
+}
+
+export async function getSalesUserPicker(
+  params?: SalesUserPickerParams
+): Promise<SalesPickerUser[]> {
+  const salesOnly = params?.salesOnly !== false;
+  const includeIds = (params?.includeIds ?? []).filter(id => id.trim() !== "");
+  const response = await apiClient.get("/sales/users/picker", {
+    params: {
+      salesOnly: salesOnly ? "true" : undefined,
+      q: params?.q?.trim() || undefined,
+      includeIds: includeIds.length > 0 ? includeIds.join(",") : undefined
+    }
+  });
   const data = unwrapApiData<{ users?: unknown[] }>(response.data);
   return (data.users ?? []).map(row => {
     const r = row as Record<string, unknown>;
@@ -95,6 +144,11 @@ export async function getSalesClientPicker(): Promise<SalesPickerClient[]> {
   });
 }
 
+export interface AlternativePhoneInput {
+  number: string;
+  label?: string;
+}
+
 export interface CreateLeadInput {
   companyName: string;
   contactName?: string;
@@ -104,12 +158,43 @@ export interface CreateLeadInput {
   location?: string;
   productPitch?: string;
   callingFeedback?: string;
+  companyWebsite?: string;
+  briefSummary?: string;
+  meetingOutcome?: string;
+  meetingMode?: MeetingMode | null;
   leadType?: LeadType;
   stage?: SpancoStage;
-  followUpAt?: string;
-  meetingAt?: string;
+  followUpAt?: string | null;
+  meetingAt?: string | null;
+  firstCallAt?: string | null;
+  createdFromTimestamp?: string;
   assignedUserIds?: string[];
+  executiveUserId?: string;
+  executiveName?: string;
+  alternativePhones?: AlternativePhoneInput[];
   linkedClientId?: string;
+}
+
+export type PatchLeadInput = Partial<CreateLeadInput>;
+
+export interface LeadBookingOverdueLead {
+  id: string;
+  companyName: string;
+  followUpAt?: string | null;
+}
+
+export interface LeadBookingOverdueFollowUp {
+  id: string;
+  leadId?: string | null;
+  dueAt?: string | null;
+}
+
+export interface LeadBookingStatus {
+  blocked: boolean;
+  overdueLeadCount: number;
+  overdueFollowUpCount: number;
+  overdueLeads: LeadBookingOverdueLead[];
+  overdueFollowUps: LeadBookingOverdueFollowUp[];
 }
 
 export async function createLead(body: CreateLeadInput): Promise<SalesLead> {
@@ -124,10 +209,7 @@ export async function patchLeadStage(leadId: string, stage: SpancoStage): Promis
   return mapApiLead(data.lead as Parameters<typeof mapApiLead>[0]);
 }
 
-export async function patchLead(
-  leadId: string,
-  body: Partial<CreateLeadInput> & { notes?: string; callingFeedback?: string; leadType?: LeadType }
-): Promise<SalesLead> {
+export async function patchLead(leadId: string, body: PatchLeadInput): Promise<SalesLead> {
   const response = await apiClient.patch(`/sales/leads/${leadId}`, body);
   const data = unwrapApiData<{ lead: unknown }>(response.data);
   return mapApiLead(data.lead as Parameters<typeof mapApiLead>[0]);
@@ -181,4 +263,21 @@ export async function completeFollowUp(
   const response = await apiClient.patch(`/sales/follow-ups/${followUpId}/complete`, body ?? {});
   const data = unwrapApiData<{ followUp: unknown }>(response.data);
   return mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0]);
+}
+
+export interface SalesServiceOption {
+  id: string;
+  name: string;
+}
+
+export async function listSalesServicesPicker(): Promise<SalesServiceOption[]> {
+  const response = await apiClient.get("/sales/services/picker");
+  const data = unwrapApiData<{ services?: unknown[] }>(response.data);
+  return (data.services ?? []).map(row => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: String(r._id ?? r.id ?? r.name),
+      name: String(r.name ?? "")
+    };
+  }).filter(s => s.name.trim() !== "");
 }

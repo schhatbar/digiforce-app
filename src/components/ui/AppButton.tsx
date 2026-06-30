@@ -1,5 +1,12 @@
 import React from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  type StyleProp,
+  type ViewStyle
+} from "react-native";
 import { theme } from "@theme/theme";
 
 interface AppButtonProps {
@@ -8,6 +15,7 @@ interface AppButtonProps {
   disabled?: boolean;
   loading?: boolean;
   variant?: "primary" | "outline";
+  style?: StyleProp<ViewStyle>;
 }
 
 export const AppButton: React.FC<AppButtonProps> = ({
@@ -15,7 +23,8 @@ export const AppButton: React.FC<AppButtonProps> = ({
   onPress,
   disabled,
   loading,
-  variant = "primary"
+  variant = "primary",
+  style
 }) => {
   const isDisabled = disabled || loading;
   const isOutline = variant === "outline";
@@ -25,7 +34,8 @@ export const AppButton: React.FC<AppButtonProps> = ({
         styles.button,
         isOutline && styles.buttonOutline,
         pressed && !isDisabled && (isOutline ? styles.buttonOutlinePressed : styles.buttonPressed),
-        isDisabled && styles.buttonDisabled
+        isDisabled && styles.buttonDisabled,
+        style
       ]}
       onPress={onPress}
       disabled={isDisabled}

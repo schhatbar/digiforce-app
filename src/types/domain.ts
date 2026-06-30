@@ -79,10 +79,13 @@ export type SpancoStage =
   | "APPROACH"
   | "NEGOTIATION"
   | "CLOSURE"
-  | "ORDER";
+  | "ORDER_WON"
+  | "ORDER_LOST";
 
 /** Lead category — sync with config/salesLeadTypes.ts and backend constants. */
 export type LeadType = "call" | "meeting";
+
+export type MeetingMode = "in_person" | "online";
 
 export type FollowUpType = "call" | "meeting" | "online_meeting" | "other";
 
@@ -119,6 +122,12 @@ export interface SalesLead {
   callingFeedback?: string;
   meetingAt?: string | null;
   followUpAt?: string | null;
+  firstCallAt?: string | null;
+  createdFromTimestamp?: string | null;
+  companyWebsite?: string;
+  briefSummary?: string;
+  meetingOutcome?: string;
+  meetingMode?: MeetingMode | null;
   owner?: SalesUserRef | null;
   executive?: SalesUserRef | null;
   assignees?: SalesUserRef[];
