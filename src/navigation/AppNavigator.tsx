@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@hooks/useAuth";
 import { usePermissions } from "@hooks/usePermissions";
@@ -63,7 +63,10 @@ import { MyPointsScreen } from "@screens/work/MyPointsScreen";
 import { MyInternOnboardingScreen } from "@screens/work/MyInternOnboardingScreen";
 import { getDefaultHomeTab } from "@utils/defaultHomeTab";
 import type { MainTabParamList, RootStackParamList } from "@navigation/routes";
-import { theme } from "@theme/theme";
+import { AppDrawerProvider } from "@hooks/useAppDrawer";
+import { AppDrawer } from "@components/drawer/AppDrawer";
+import { FloatingTabBar } from "@components/navigation/FloatingTabBar";
+import { useAppTheme } from "@hooks/useAppTheme";
 
 export type { MainTabParamList, RootStackParamList };
 
@@ -85,7 +88,8 @@ const MainTabs: React.FC = () => {
     canViewHrHub,
     canViewWorkHub
   } = usePermissions();
-  const { insets, tabBarHeight } = useLayoutInsets();
+  const { insets } = useLayoutInsets();
+  const { theme } = useAppTheme();
 
   const initialRouteName = useMemo(
     () => getDefaultHomeTab(hasAnyMenuAccess, { canViewSalesHub, canViewHrHub, canViewWorkHub }),
@@ -93,43 +97,33 @@ const MainTabs: React.FC = () => {
   );
 
   return (
-    <View style={styles.mainTabs}>
-      <Tab.Navigator
-        initialRouteName={initialRouteName}
-        screenOptions={{
-          headerShown: true,
-          headerStatusBarHeight: insets.top,
-          headerStyle: {
-            backgroundColor: theme.colors.surface,
-            elevation: 0,
-            shadowOpacity: 0,
-            borderBottomWidth: 1,
-            borderBottomColor: theme.colors.border
-          },
-          headerTitleStyle: {
-            fontWeight: "700",
-            fontSize: 18,
-            color: theme.colors.text
-          },
-          tabBarActiveTintColor: theme.colors.primary,
-          tabBarInactiveTintColor: theme.colors.textSecondary,
-          tabBarStyle: {
-            backgroundColor: theme.colors.surface,
-            borderTopColor: theme.colors.border,
-            borderTopWidth: 1,
-            height: tabBarHeight,
-            paddingBottom: Math.max(insets.bottom, Platform.OS === "ios" ? 10 : 8),
-            paddingTop: 8
-          },
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: "600"
-          },
-          sceneStyle: {
-            backgroundColor: theme.colors.background
-          }
-        }}
-      >
+    <AppDrawerProvider>
+      <View style={[styles.mainTabs, { backgroundColor: theme.colors.surface }]}>
+        <Tab.Navigator
+          initialRouteName={initialRouteName}
+          tabBar={props => <FloatingTabBar {...props} />}
+          screenOptions={{
+            headerShown: true,
+            headerStatusBarHeight: insets.top,
+            headerStyle: {
+              backgroundColor: theme.colors.surface,
+              elevation: 0,
+              shadowOpacity: 0,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: theme.colors.border
+            },
+            headerTitleStyle: {
+              fontWeight: "700",
+              fontSize: 18,
+              color: theme.colors.text
+            },
+            tabBarActiveTintColor: theme.colors.primary,
+            tabBarInactiveTintColor: theme.colors.text,
+            sceneStyle: {
+              backgroundColor: theme.colors.background
+            }
+          }}
+        >
         {hasAnyMenuAccess ? (
           <Tab.Screen
             name="HomeTab"
@@ -188,8 +182,10 @@ const MainTabs: React.FC = () => {
             tabBarLabel: "Profile"
           }}
         />
-      </Tab.Navigator>
-    </View>
+        </Tab.Navigator>
+        <AppDrawer />
+      </View>
+    </AppDrawerProvider>
   );
 };
 
@@ -198,7 +194,8 @@ function stackScreen(
   component: React.ComponentType,
   title: string,
   headerShown = true,
-  statusBarHeight: number
+  statusBarHeight: number,
+  colors: { surface: string; border: string; primary: string; text: string }
 ) {
   return (
     <RootStack.Screen
@@ -211,12 +208,12 @@ function stackScreen(
         headerBackTitle: "Back",
         headerStatusBarHeight: statusBarHeight,
         headerStyle: {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: colors.surface,
           borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border
+          borderBottomColor: colors.border
         },
-        headerTintColor: theme.colors.primary,
-        headerTitleStyle: { fontWeight: "700", fontSize: 17, color: theme.colors.text }
+        headerTintColor: colors.primary,
+        headerTitleStyle: { fontWeight: "700", fontSize: 17, color: colors.text }
       }}
     />
   );
@@ -225,6 +222,7 @@ function stackScreen(
 export const AppNavigator: React.FC = () => {
   const { user, initialized } = useAuth();
   const { insets } = useLayoutInsets();
+  const { theme } = useAppTheme();
   const {
     canViewPortalOverview,
     canViewLeads,
@@ -262,26 +260,34 @@ export const AppNavigator: React.FC = () => {
     canViewOnboardingMine
   } = usePermissions();
 
+  const c = theme.colors;
+
   if (!initialized) {
     return (
       <ScreenLayout edges={["top", "left", "right"]}>
         <View style={styles.bootCenter}>
-          <ActivityIndicator color={theme.colors.primary} size="large" />
+          <ActivityIndicator color={c.primary} size="large" />
         </View>
       </ScreenLayout>
     );
   }
 
   const isAuthenticated = Boolean(user);
+  const stack = (
+    name: keyof RootStackParamList,
+    component: React.ComponentType,
+    title: string,
+    headerShown = true
+  ) => stackScreen(name, component, title, headerShown, insets.top, c);
 
   return (
     <RootStack.Navigator
       screenOptions={{
         headerShown: false,
-        headerStyle: { backgroundColor: theme.colors.surface },
-        headerTintColor: theme.colors.primary,
+        headerStyle: { backgroundColor: c.surface },
+        headerTintColor: c.primary,
         headerTitleStyle: { fontWeight: "700" },
-        contentStyle: { backgroundColor: theme.colors.background }
+        contentStyle: { backgroundColor: c.background }
       }}
     >
       {!isAuthenticated ? (
@@ -290,205 +296,137 @@ export const AppNavigator: React.FC = () => {
         <>
           <RootStack.Screen name="Main" component={MainTabs} />
           {canViewPortalOverview
-            ? stackScreen("PortalOverview", DashboardScreen, "Portal overview", false, insets.top)
+            ? stack("PortalOverview", DashboardScreen, "Portal overview", false)
             : null}
           {canViewLeads ? (
             <>
-              {stackScreen("SalesLeadsList", SalesLeadsListScreen, "Sales Leads", false, insets.top)}
-              {stackScreen("LeadDetail", LeadDetailScreen, "Lead details", true, insets.top)}
-              {canManageLeads
-                ? stackScreen("CreateLead", CreateLeadScreen, "New lead", true, insets.top)
-                : null}
+              {stack("SalesLeadsList", SalesLeadsListScreen, "Sales Leads", false)}
+              {stack("LeadDetail", LeadDetailScreen, "Lead details", true)}
+              {canManageLeads ? stack("CreateLead", CreateLeadScreen, "New lead", true) : null}
             </>
           ) : null}
           {canViewProposals ? (
             <>
-              {stackScreen("ProposalsList", ProposalsListScreen, "Proposals", false, insets.top)}
-              {stackScreen("ProposalDetail", ProposalDetailScreen, "Proposal", false, insets.top)}
+              {stack("ProposalsList", ProposalsListScreen, "Proposals", false)}
+              {stack("ProposalDetail", ProposalDetailScreen, "Proposal", false)}
               {(canCreateProposal || canUpdateProposal)
-                ? stackScreen("CreateEditProposal", CreateEditProposalScreen, "Proposal", false, insets.top)
+                ? stack("CreateEditProposal", CreateEditProposalScreen, "Proposal", false)
                 : null}
               {canSendProposal
-                ? stackScreen("SendProposal", SendProposalScreen, "Send proposal", false, insets.top)
+                ? stack("SendProposal", SendProposalScreen, "Send proposal", false)
                 : null}
             </>
           ) : null}
           {canViewClients ? (
             <>
-              {stackScreen("ClientsList", ClientsListScreen, "Clients", false, insets.top)}
-              {stackScreen("ClientDetail", ClientDetailScreen, "Client", false, insets.top)}
+              {stack("ClientsList", ClientsListScreen, "Clients", false)}
+              {stack("ClientDetail", ClientDetailScreen, "Client", false)}
               {canCreateClients
-                ? stackScreen("CreateClient", CreateClientScreen, "New client", true, insets.top)
+                ? stack("CreateClient", CreateClientScreen, "New client", true)
                 : null}
             </>
           ) : null}
           {canViewClientFeedbackDashboard
-            ? stackScreen(
-                "ClientFeedbackDashboard",
-                ClientFeedbackDashboardScreen,
-                "Client Feedback",
-                false,
-                insets.top
-              )
+            ? stack("ClientFeedbackDashboard", ClientFeedbackDashboardScreen, "Client Feedback", false)
             : null}
           {canViewMarketing ? (
             <>
-              {stackScreen(
-                "MarketingPortfolios",
-                MarketingPortfoliosScreen,
-                "Marketing",
-                false,
-                insets.top
-              )}
-              {stackScreen("PortfolioDetail", PortfolioDetailScreen, "Portfolio", false, insets.top)}
+              {stack("MarketingPortfolios", MarketingPortfoliosScreen, "Marketing", false)}
+              {stack("PortfolioDetail", PortfolioDetailScreen, "Portfolio", false)}
             </>
           ) : null}
           {canViewApplications
-            ? stackScreen(
-                "ApplicationsList",
-                ApplicationsListScreen,
-                "Applications",
-                false,
-                insets.top
-              )
+            ? stack("ApplicationsList", ApplicationsListScreen, "Applications", false)
             : null}
           {canViewApplications
-            ? stackScreen(
-                "ApplicationDetails",
-                ApplicationDetailsScreen,
-                "Application",
-                true,
-                insets.top
-              )
+            ? stack("ApplicationDetails", ApplicationDetailsScreen, "Application", true)
             : null}
           {canViewJobs ? (
             <>
-              {stackScreen("JobsList", JobsListScreen, "Jobs", false, insets.top)}
-              {stackScreen("JobDetail", JobDetailScreen, "Job", true, insets.top)}
+              {stack("JobsList", JobsListScreen, "Jobs", false)}
+              {stack("JobDetail", JobDetailScreen, "Job", true)}
             </>
           ) : null}
           {canViewCandidates ? (
             <>
-              {stackScreen("CandidatesList", CandidatesListScreen, "Candidates", false, insets.top)}
-              {stackScreen("CandidateDetail", CandidateDetailScreen, "Candidate", false, insets.top)}
+              {stack("CandidatesList", CandidatesListScreen, "Candidates", false)}
+              {stack("CandidateDetail", CandidateDetailScreen, "Candidate", false)}
             </>
           ) : null}
           {canViewRecruitmentDashboard
-            ? stackScreen(
-                "RecruitmentDashboard",
-                RecruitmentDashboardScreen,
-                "Recruitment",
-                false,
-                insets.top
-              )
+            ? stack("RecruitmentDashboard", RecruitmentDashboardScreen, "Recruitment", false)
             : null}
           {canViewInterviews ? (
             <>
-              {stackScreen("InterviewsList", InterviewsListScreen, "Interviews", false, insets.top)}
-              {stackScreen("InterviewDetail", InterviewDetailScreen, "Interview", false, insets.top)}
+              {stack("InterviewsList", InterviewsListScreen, "Interviews", false)}
+              {stack("InterviewDetail", InterviewDetailScreen, "Interview", false)}
             </>
           ) : null}
           {canCreateInterview
-            ? stackScreen(
-                "ScheduleInterview",
-                ScheduleInterviewScreen,
-                "Schedule Interview",
-                false,
-                insets.top
-              )
+            ? stack("ScheduleInterview", ScheduleInterviewScreen, "Schedule Interview", false)
             : null}
           {canViewLeaveManagement
-            ? stackScreen(
-                "LeaveManagement",
-                LeaveManagementScreen,
-                "Leave Management",
-                false,
-                insets.top
-              )
+            ? stack("LeaveManagement", LeaveManagementScreen, "Leave Management", false)
             : null}
           {canViewEmployees ? (
             <>
-              {stackScreen("EmployeesList", EmployeesListScreen, "Employees", false, insets.top)}
-              {stackScreen("EmployeeDetail", EmployeeDetailScreen, "Employee", false, insets.top)}
+              {stack("EmployeesList", EmployeesListScreen, "Employees", false)}
+              {stack("EmployeeDetail", EmployeeDetailScreen, "Employee", false)}
             </>
           ) : null}
           {canViewDesignationTree
-            ? stackScreen(
-                "DesignationHierarchy",
-                DesignationHierarchyScreen,
-                "Designation",
-                false,
-                insets.top
-              )
+            ? stack("DesignationHierarchy", DesignationHierarchyScreen, "Designation", false)
             : null}
           {canViewOnboardingTeam ? (
             <>
-              {stackScreen(
-                "InternOnboardingTeam",
-                InternOnboardingTeamScreen,
-                "Onboarding",
-                false,
-                insets.top
-              )}
-              {stackScreen(
-                "InternOnboardingDetail",
-                InternOnboardingDetailScreen,
-                "Intern program",
-                false,
-                insets.top
-              )}
+              {stack("InternOnboardingTeam", InternOnboardingTeamScreen, "Onboarding", false)}
+              {stack("InternOnboardingDetail", InternOnboardingDetailScreen, "Intern program", false)}
             </>
           ) : null}
           {canViewLeaveReports
-            ? stackScreen("LeaveReports", LeaveReportsScreen, "Leave Reports", false, insets.top)
+            ? stack("LeaveReports", LeaveReportsScreen, "Leave Reports", false)
             : null}
           {canViewAnalytics
-            ? stackScreen("AnalyticsSummary", AnalyticsSummaryScreen, "Analytics", false, insets.top)
+            ? stack("AnalyticsSummary", AnalyticsSummaryScreen, "Analytics", false)
             : null}
           {canViewUserActivity
-            ? stackScreen(
-                "UserActivitySummary",
-                UserActivitySummaryScreen,
-                "User Activity",
-                false,
-                insets.top
-              )
+            ? stack("UserActivitySummary", UserActivitySummaryScreen, "User Activity", false)
             : null}
           {canViewAttendance
-            ? stackScreen("AttendanceScreen", AttendanceScreen, "Attendance", false, insets.top)
+            ? stack("AttendanceScreen", AttendanceScreen, "Attendance", false)
             : null}
           {canViewDailyTodo
-            ? stackScreen("DailyTodoScreen", DailyTodoScreen, "Daily Todo", false, insets.top)
+            ? stack("DailyTodoScreen", DailyTodoScreen, "Daily Todo", false)
             : null}
           {canViewMyLeaves
-            ? stackScreen("MyLeavesScreen", MyLeavesScreen, "My Leaves", false, insets.top)
+            ? stack("MyLeavesScreen", MyLeavesScreen, "My Leaves", false)
             : null}
           {canViewMyPayslips
-            ? stackScreen("MyPayslipsScreen", MyPayslipsScreen, "My Payslips", false, insets.top)
+            ? stack("MyPayslipsScreen", MyPayslipsScreen, "My Payslips", false)
             : null}
           {canViewTasks ? (
             <>
-              {stackScreen("TasksList", TasksListScreen, "Tasks", false, insets.top)}
-              {stackScreen("TaskDetail", TaskDetailScreen, "Task", false, insets.top)}
+              {stack("TasksList", TasksListScreen, "Tasks", false)}
+              {stack("TaskDetail", TaskDetailScreen, "Task", false)}
             </>
           ) : null}
           {canViewTimesheets
-            ? stackScreen("TimesheetsScreen", TimesheetsScreen, "Timesheets", false, insets.top)
+            ? stack("TimesheetsScreen", TimesheetsScreen, "Timesheets", false)
             : null}
           {canViewMyReviews
-            ? stackScreen("MyReviewsScreen", MyReviewsScreen, "My Reviews", false, insets.top)
+            ? stack("MyReviewsScreen", MyReviewsScreen, "My Reviews", false)
             : null}
           {canViewTeamReviews
-            ? stackScreen("TeamReviewsScreen", TeamReviewsScreen, "Team Reviews", false, insets.top)
+            ? stack("TeamReviewsScreen", TeamReviewsScreen, "Team Reviews", false)
             : null}
           {canViewMyReviews || canViewTeamReviews
-            ? stackScreen("ReviewDetail", ReviewDetailScreen, "Review", false, insets.top)
+            ? stack("ReviewDetail", ReviewDetailScreen, "Review", false)
             : null}
           {canViewMyPoints
-            ? stackScreen("MyPointsScreen", MyPointsScreen, "My Points", false, insets.top)
+            ? stack("MyPointsScreen", MyPointsScreen, "My Points", false)
             : null}
           {canViewOnboardingMine
-            ? stackScreen("MyInternOnboarding", MyInternOnboardingScreen, "My Program", false, insets.top)
+            ? stack("MyInternOnboarding", MyInternOnboardingScreen, "My Program", false)
             : null}
         </>
       )}
@@ -498,8 +436,7 @@ export const AppNavigator: React.FC = () => {
 
 const styles = {
   mainTabs: {
-    flex: 1,
-    backgroundColor: theme.colors.surface
+    flex: 1
   },
   bootCenter: {
     flex: 1,

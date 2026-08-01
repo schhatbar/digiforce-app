@@ -1,5 +1,12 @@
+import type { ProposalPackageLine } from "@api/proposalsApi";
 import type { EditableProposalAddonLine } from "@utils/proposalAddonLines";
 import { sumIncludedAddons } from "@utils/proposalAddonLines";
+import {
+  DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY,
+  getBillingFrequencyMonthMultiplier,
+  normalizeClientBillingFrequency,
+  type ClientServiceBillingFrequency
+} from "@constants/clientServiceBilling";
 
 export interface EditableProposalServiceLine {
   serviceId: string;
@@ -19,6 +26,7 @@ export interface EditableProposalPackageLine {
   terms: string[];
   packagePrice: number;
   priceMode: "bundle" | "lines";
+  billingFrequency: ClientServiceBillingFrequency;
   estimatedDeliveryDays: number | null;
   expanded: boolean;
   services: EditableProposalServiceLine[];
@@ -57,10 +65,14 @@ export function sumIncludedServices(services: EditableProposalServiceLine[]): nu
 
 export function computeEditableLineTotal(line: EditableProposalPackageLine | null): number {
   if (!line) return 0;
-  if (line.priceMode === "bundle") {
-    return Number(line.packagePrice) || 0;
-  }
-  return sumIncludedServices(line.services);
+  const monthly =
+    line.priceMode === "bundle"
+      ? Number(line.packagePrice) || 0
+      : sumIncludedServices(line.services);
+  const mult = getBillingFrequencyMonthMultiplier(
+    normalizeClientBillingFrequency(line.billingFrequency)
+  );
+  return roundProposalMoney(monthly * mult);
 }
 
 export function computeEditableProposalTotal(lines: EditableProposalPackageLine[]): number {
@@ -100,6 +112,7 @@ export function editableLineToClientViewLine(line: EditableProposalPackageLine):
   tagline: string;
   description: string;
   packagePrice: number;
+  billingFrequency: ClientServiceBillingFrequency;
   estimatedDeliveryDays?: number;
   terms: string[];
   services: Array<{
@@ -119,6 +132,9 @@ export function editableLineToClientViewLine(line: EditableProposalPackageLine):
     tagline: line.tagline != null ? String(line.tagline).trim() : "",
     description: line.description != null ? String(line.description).trim() : "",
     packagePrice,
+    billingFrequency: normalizeClientBillingFrequency(
+      line.billingFrequency || DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY
+    ),
     ...(line.estimatedDeliveryDays != null
       ? { estimatedDeliveryDays: Number(line.estimatedDeliveryDays) }
       : {}),
@@ -163,6 +179,7 @@ export function catalogPackageToEditableLine(
     terms: normalizeTermsList(pkg?.terms),
     packagePrice,
     priceMode: defaultPriceMode(packagePrice),
+    billingFrequency: DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY,
     estimatedDeliveryDays: pkg?.estimatedDeliveryDays ?? null,
     expanded: true,
     services: (pkg?.lineItems ?? []).map(li => {
@@ -199,6 +216,7 @@ export function catalogServiceToEditableLine(svc: {
     terms: normalizeTermsList(svc?.terms),
     packagePrice: 0,
     priceMode: "lines",
+    billingFrequency: DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY,
     estimatedDeliveryDays: svc?.estimatedDeliveryDays ?? null,
     expanded: true,
     services: [
@@ -222,6 +240,7 @@ export function savedProposalLinesToEditable(
     description?: string;
     terms?: string[];
     packagePrice?: number;
+    billingFrequency?: string;
     estimatedDeliveryDays?: number | null;
     services?: Array<{
       serviceId?: string;
@@ -259,6 +278,9 @@ export function savedProposalLinesToEditable(
       terms: normalizeTermsList(line?.terms),
       packagePrice: priceMode === "bundle" ? packagePrice : lineSum,
       priceMode,
+      billingFrequency: normalizeClientBillingFrequency(
+        line?.billingFrequency || DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY
+      ),
       estimatedDeliveryDays: line?.estimatedDeliveryDays ?? null,
       expanded: false,
       services
@@ -299,20 +321,27 @@ export function getSavedPackageLineDisplayMode(line: {
 
 export function getSavedPackageLineTotal(line: {
   packagePrice?: number;
+  billingFrequency?: string;
   services?: Array<{ unitPrice?: number; quantity?: number }>;
 }): number {
   const mode = getSavedPackageLineDisplayMode(line);
-  if (mode === "bundle") return Number(line?.packagePrice) || 0;
-  return sumIncludedServices(
-    (line?.services ?? []).map(s => ({
-      serviceId: "",
-      serviceName: "x",
-      description: "",
-      included: true,
-      unitPrice: Number(s?.unitPrice ?? 0),
-      quantity: Number(s?.quantity ?? 1)
-    }))
+  const monthly =
+    mode === "bundle"
+      ? Number(line?.packagePrice) || 0
+      : sumIncludedServices(
+          (line?.services ?? []).map(s => ({
+            serviceId: "",
+            serviceName: "x",
+            description: "",
+            included: true,
+            unitPrice: Number(s?.unitPrice ?? 0),
+            quantity: Number(s?.quantity ?? 1)
+          }))
+        );
+  const mult = getBillingFrequencyMonthMultiplier(
+    normalizeClientBillingFrequency(line?.billingFrequency)
   );
+  return roundProposalMoney(monthly * mult);
 }
 
 export function formatInr(amount: number): string {
@@ -384,4 +413,20 @@ export function enrichProposalLinesWithPackageCatalog(
   });
 
   return changed ? next : lines;
+}
+
+export function hasEditableProposalPackageContent(
+  lines: EditableProposalPackageLine[] | undefined | null
+): boolean {
+  return editableLinesToApiPayload(lines ?? []).some(
+    line => Array.isArray(line?.services) && line.services.length > 0
+  );
+}
+
+export function hasSavedProposalPackageContent(
+  packageLines: ProposalPackageLine[] | undefined | null
+): boolean {
+  return (packageLines ?? []).some(
+    line => Array.isArray(line?.services) && line.services.length > 0
+  );
 }

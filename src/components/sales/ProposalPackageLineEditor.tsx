@@ -2,6 +2,11 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import {
+  CLIENT_SERVICE_BILLING_FREQUENCIES,
+  DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY,
+  normalizeClientBillingFrequency
+} from "@constants/clientServiceBilling";
+import {
   computeEditableLineTotal,
   formatInr,
   multilineToTerms,
@@ -26,6 +31,9 @@ export const ProposalPackageLineEditor: React.FC<ProposalPackageLineEditorProps>
 }) => {
   const lineTotal = computeEditableLineTotal(line);
   const lineSum = sumIncludedServices(line.services);
+  const frequency = normalizeClientBillingFrequency(
+    line.billingFrequency || DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY
+  );
   const includedCount = (line.services || []).filter(s => s.included !== false).length;
 
   const patch = (next: Partial<EditableProposalPackageLine>) =>
@@ -137,15 +145,37 @@ export const ProposalPackageLineEditor: React.FC<ProposalPackageLineEditorProps>
 
           {line.priceMode === "bundle" ? (
             <AppTextInput
-              label="Bundled price (₹)"
+              label="Monthly bundled price (₹)"
               value={String(line.packagePrice || 0)}
               onChangeText={value => patch({ packagePrice: Number(value) || 0 })}
               keyboardType="numeric"
               editable={!disabled}
             />
           ) : (
-            <Text style={styles.autoSum}>Line sum: {formatInr(lineSum)}</Text>
+            <Text style={styles.autoSum}>Monthly line sum: {formatInr(lineSum)}</Text>
           )}
+
+          <Text style={styles.freqLabel}>Billing frequency</Text>
+          <View style={styles.modeRow}>
+            {CLIENT_SERVICE_BILLING_FREQUENCIES.map(f => (
+              <Pressable
+                key={f}
+                style={[styles.modeChip, frequency === f && styles.modeChipActive]}
+                onPress={() => patch({ billingFrequency: f })}
+                disabled={disabled}
+              >
+                <Text
+                  style={[
+                    styles.modeChipText,
+                    frequency === f && styles.modeChipTextActive
+                  ]}
+                >
+                  {f}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.autoSum}>Period total: {formatInr(lineTotal)}</Text>
 
           {(line.services || []).map((service, index) => (
             <View key={`${line._key}-svc-${index}`} style={styles.serviceRow}>
@@ -264,10 +294,12 @@ const styles = StyleSheet.create({
   },
   modeRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8
   },
   modeChip: {
-    flex: 1,
+    minWidth: "45%",
+    flexGrow: 1,
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: 8,
@@ -285,6 +317,11 @@ const styles = StyleSheet.create({
   },
   modeChipTextActive: {
     color: theme.colors.primary
+  },
+  freqLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: theme.colors.textSecondary
   },
   autoSum: {
     fontSize: 13,

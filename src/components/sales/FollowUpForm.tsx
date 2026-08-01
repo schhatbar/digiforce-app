@@ -10,6 +10,7 @@ import { LeadStagePicker } from "@components/sales/LeadStagePicker";
 import { StageBadge } from "@components/sales/StageBadge";
 import { DEFAULT_LEAD_TYPE, LEAD_TYPES } from "@config/salesLeadTypes";
 import { FOLLOW_UP_TYPES } from "@config/salesSpanco";
+import { getAllowedTargetStages } from "@utils/salesPipelineStage";
 import { theme } from "@theme/theme";
 import type { FollowUpType, LeadType, SpancoStage } from "@types/domain";
 
@@ -75,6 +76,7 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
   const [duePreset, setDuePreset] = useState<DuePreset>("today");
   const [customDate, setCustomDate] = useState<Date | null>(null);
   const [successCount, setSuccessCount] = useState(0);
+  const allowedStageOptions = useMemo(() => getAllowedTargetStages(stageProp), [stageProp]);
 
   React.useEffect(() => {
     setLeadType(leadTypeProp ?? DEFAULT_LEAD_TYPE);
@@ -152,6 +154,7 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
               value={stage}
               onSelect={setStage}
               disabled={isSubmitting}
+              allowedStages={allowedStageOptions}
             />
           ) : (
             <View style={styles.readonlyField}>

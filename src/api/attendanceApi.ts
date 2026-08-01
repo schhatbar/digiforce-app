@@ -1,4 +1,5 @@
-import { apiClient } from "./client";
+import axios from "axios";
+import { apiClient, getApiErrorMessage } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
 import { computeGeofenceCheck } from "@utils/geofenceCheck";
 
@@ -7,9 +8,11 @@ export interface AttendanceToday {
   timeZone?: string;
   clockedIn?: boolean;
   clockedOut?: boolean;
+  onBreak?: boolean;
   clockInAt?: string | null;
   clockOutAt?: string | null;
   workedMinutes?: number;
+  breakMinutes?: number;
 }
 
 export interface AttendanceDayRow {
@@ -20,6 +23,8 @@ export interface AttendanceDayRow {
   workedMinutes?: number;
 }
 
+export type AttendanceOfficeSource = "branch" | "config";
+
 export interface AttendanceGeofenceSettings {
   enabled: boolean;
   officeName: string;
@@ -27,6 +32,8 @@ export interface AttendanceGeofenceSettings {
   longitude: number | null;
   radiusMeters: number;
   configured: boolean;
+  branchId?: string | null;
+  source?: AttendanceOfficeSource;
 }
 
 export interface GeofenceCheckResult {
@@ -39,6 +46,8 @@ export interface GeofenceCheckResult {
   radiusMeters: number;
   officeName: string;
   accuracy?: number | null;
+  branchId?: string | null;
+  source?: AttendanceOfficeSource;
 }
 
 export interface ClockInPayload {
@@ -53,6 +62,19 @@ export interface ClockInPayload {
 export interface ClockOutPayload {
   dateBucket: string;
   time: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  locationCapturedAt?: string;
+}
+
+export interface BreakPayload {
+  dateBucket: string;
+  time: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  locationCapturedAt?: string;
 }
 
 function formatNowHHMM(): string {
@@ -88,10 +110,13 @@ export async function getAttendanceToday(): Promise<AttendanceToday> {
     timeZone: data.timeZone != null ? String(data.timeZone) : undefined,
     clockedIn,
     clockedOut: !clockedIn && Boolean(data.segments),
+    onBreak: Boolean(activeSegment?.onBreak),
     clockInAt: activeSegment?.clockInAt != null ? String(activeSegment.clockInAt) : null,
     clockOutAt: activeSegment?.clockOutAt != null ? String(activeSegment.clockOutAt) : null,
     workedMinutes:
-      typeof dayTotals.workedMinutes === "number" ? dayTotals.workedMinutes : undefined
+      typeof dayTotals.workedMinutes === "number" ? dayTotals.workedMinutes : undefined,
+    breakMinutes:
+      typeof dayTotals.breakMinutes === "number" ? dayTotals.breakMinutes : undefined
   };
 }
 
@@ -104,19 +129,55 @@ export async function getGeofenceSettings(): Promise<AttendanceGeofenceSettings>
     latitude: typeof data.latitude === "number" ? data.latitude : null,
     longitude: typeof data.longitude === "number" ? data.longitude : null,
     radiusMeters: typeof data.radiusMeters === "number" ? data.radiusMeters : 100,
-    configured: Boolean(data.configured)
+    configured: Boolean(data.configured),
+    branchId: data.branchId != null ? String(data.branchId) : null,
+    source: data.source === "branch" ? "branch" : "config"
   };
 }
 
+function mapGeofenceCheckResult(data: Record<string, unknown>): GeofenceCheckResult {
+  return {
+    enabled: data.enabled !== false,
+    skipped: data.skipped === true,
+    configured: data.configured !== false,
+    allowed: Boolean(data.allowed),
+    distanceMeters: typeof data.distanceMeters === "number" ? data.distanceMeters : null,
+    effectiveDistanceMeters:
+      typeof data.effectiveDistanceMeters === "number" ? data.effectiveDistanceMeters : null,
+    radiusMeters: typeof data.radiusMeters === "number" ? data.radiusMeters : 100,
+    officeName: String(data.officeName ?? "Office"),
+    accuracy: typeof data.accuracy === "number" ? data.accuracy : null,
+    branchId: data.branchId != null ? String(data.branchId) : null,
+    source: data.source === "branch" ? "branch" : "config"
+  };
+}
+
+/** Server-side distance check (source of truth). Falls back to local preview if API is unreachable. */
 export async function checkGeofenceDistance(
-  settings: AttendanceGeofenceSettings,
   params: {
     latitude: number;
     longitude: number;
     accuracy?: number;
-  }
+  },
+  fallbackSettings?: AttendanceGeofenceSettings | null
 ): Promise<GeofenceCheckResult> {
-  return computeGeofenceCheck(settings, params);
+  try {
+    const response = await apiClient.get("/attendance/me/geofence-check", {
+      params: {
+        latitude: params.latitude,
+        longitude: params.longitude,
+        accuracy: params.accuracy
+      }
+    });
+    const data = unwrapApiData<Record<string, unknown>>(response.data);
+    return mapGeofenceCheckResult(data);
+  } catch (error) {
+    const hasApiResponse = axios.isAxiosError(error) && error.response != null;
+    if (!hasApiResponse && fallbackSettings) {
+      return computeGeofenceCheck(fallbackSettings, params);
+    }
+    throw new Error(getApiErrorMessage(error, "Could not check distance to office."));
+  }
 }
 
 export async function listMyAttendance(params?: {
@@ -142,6 +203,29 @@ export async function listMyAttendance(params?: {
 }
 
 export async function clockIn(payload: ClockInPayload): Promise<void> {
+  await apiClient.post("/attendance/me/clock-in", buildPunchRequestBody(payload));
+}
+
+export async function clockOut(payload: ClockOutPayload): Promise<void> {
+  await apiClient.post("/attendance/me/clock-out", buildPunchRequestBody(payload));
+}
+
+export async function startBreak(payload: BreakPayload): Promise<void> {
+  await apiClient.post("/attendance/me/break/start", buildPunchRequestBody(payload));
+}
+
+export async function endBreak(payload: BreakPayload): Promise<void> {
+  await apiClient.post("/attendance/me/break/end", buildPunchRequestBody(payload));
+}
+
+function buildPunchRequestBody(payload: {
+  dateBucket: string;
+  time: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  locationCapturedAt?: string;
+}): Record<string, unknown> {
   const body: Record<string, unknown> = {
     dateBucket: payload.dateBucket,
     time: payload.time,
@@ -159,26 +243,41 @@ export async function clockIn(payload: ClockInPayload): Promise<void> {
     body.accuracy = payload.accuracy;
     body.locationCapturedAt = payload.locationCapturedAt;
   }
-  await apiClient.post("/attendance/me/clock-in", body);
+  return body;
 }
 
-export async function clockOut(payload: ClockOutPayload): Promise<void> {
-  await apiClient.post("/attendance/me/clock-out", {
-    dateBucket: payload.dateBucket,
-    time: payload.time,
-    isManual: false,
-    reason: ""
-  });
+export function buildClockOutPayload(
+  dateBucket: string,
+  location?: { latitude: number; longitude: number; accuracy: number; capturedAt: string }
+): ClockOutPayload {
+  return buildPunchPayload(dateBucket, location);
 }
 
-export function buildClockOutPayload(dateBucket: string): ClockOutPayload {
-  return { dateBucket, time: formatNowHHMM() };
+export function buildBreakPayload(
+  dateBucket: string,
+  location?: { latitude: number; longitude: number; accuracy: number; capturedAt: string }
+): BreakPayload {
+  return buildPunchPayload(dateBucket, location);
 }
 
 export function buildClockInPayload(
   dateBucket: string,
   location?: { latitude: number; longitude: number; accuracy: number; capturedAt: string }
 ): ClockInPayload {
+  return buildPunchPayload(dateBucket, location);
+}
+
+function buildPunchPayload(
+  dateBucket: string,
+  location?: { latitude: number; longitude: number; accuracy: number; capturedAt: string }
+): {
+  dateBucket: string;
+  time: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  locationCapturedAt?: string;
+} {
   const base = { dateBucket, time: formatNowHHMM() };
   if (!location) return base;
   return {

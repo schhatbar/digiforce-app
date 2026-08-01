@@ -17,6 +17,7 @@ import {
   type LeadActivityFieldsValue
 } from "@components/sales/LeadActivityFieldsForm";
 import { BookingBlockedBanner } from "@components/sales/BookingBlockedBanner";
+import { normalizeBookingStatus } from "@utils/bookingStatusUtils";
 import { createClient } from "@api/clientsApi";
 import { createLead, getBookingStatus } from "@api/salesApi";
 import { LEAD_TYPES, DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
@@ -58,10 +59,19 @@ export const CreateLeadScreen: React.FC = () => {
     enabled: canManageLeads
   });
 
+  const bookingBannerItems = useMemo(() => {
+    if (!bookingStatus) return [];
+    return normalizeBookingStatus(bookingStatus, new Map()).actionableItems;
+  }, [bookingStatus]);
+
+  const bookingBlocked = bookingBannerItems.length > 0;
+
   const activityPayload = useMemo(
     () => ({
       ...activityFields,
       location: activityFields.location?.trim() || undefined,
+      state: activityFields.state?.trim() || undefined,
+      country: activityFields.country?.trim() || undefined,
       notes: activityFields.notes,
       productPitch: activityFields.productPitch
     }),
@@ -102,7 +112,7 @@ export const CreateLeadScreen: React.FC = () => {
   });
 
   const handleSubmit = () => {
-    if (bookingStatus?.blocked) {
+    if (bookingBlocked) {
       toast.error("Update overdue follow-up dates before creating a new lead.");
       return;
     }
@@ -141,10 +151,10 @@ export const CreateLeadScreen: React.FC = () => {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        {bookingStatus ? (
+        {bookingBannerItems.length > 0 ? (
           <View style={styles.bannerWrap}>
             <BookingBlockedBanner
-              status={bookingStatus}
+              items={bookingBannerItems}
               onOpenLead={leadId => navigation.navigate("LeadDetail", { leadId })}
             />
           </View>
@@ -289,7 +299,7 @@ export const CreateLeadScreen: React.FC = () => {
             label={createMutation.isPending ? "Creating lead..." : "Create lead"}
             onPress={handleSubmit}
             loading={createMutation.isPending}
-            disabled={bookingStatus?.blocked === true}
+            disabled={bookingBlocked}
           />
           <Text style={styles.footerHint}>
             Required: company name, phone

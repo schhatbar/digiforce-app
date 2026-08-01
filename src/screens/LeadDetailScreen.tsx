@@ -26,12 +26,13 @@ import {
   type LeadActivityFieldsValue
 } from "@components/sales/LeadActivityFieldsForm";
 import { StageBadge } from "@components/sales/StageBadge";
-import { convertLead, getLeadsKanban, listFollowUps, patchLead, patchLeadStage } from "@api/salesApi";
+import { convertLead, getSalesLeadById, listFollowUps, patchLead, patchLeadStage } from "@api/salesApi";
+import { getAllowedTargetStages, canTransitionLeadStage } from "@utils/salesPipelineStage";
 import { formatLeadDateTime } from "@config/salesSpanco";
 import { DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
 import { formatMeetingMode } from "@config/salesLeadMeetingModes";
 import { formatAssigneesDisplay } from "@utils/mapSales";
-import { getBucketColors, getLeadScheduleBucket } from "@utils/leadScheduleBucket";
+import { getBucketColors, getFollowUpDisplayState } from "@utils/leadScheduleBucket";
 import { saveActivityWithFollowUps } from "@utils/leadActivityFollowUp";
 import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { getStageColor } from "@theme/stageColors";
@@ -60,6 +61,8 @@ function buildActivityDraft(lead: SalesLead): LeadActivityFieldsValue {
     followUpAt: lead.followUpAt ?? null,
     meetingMode: lead.meetingMode ?? null,
     location: lead.location ?? "",
+    state: lead.state ?? "",
+    country: lead.country ?? "",
     briefSummary: lead.briefSummary ?? "",
     callingFeedback: lead.callingFeedback ?? "",
     productPitch: lead.productPitch ?? "",
@@ -67,16 +70,12 @@ function buildActivityDraft(lead: SalesLead): LeadActivityFieldsValue {
   };
 }
 
-function useLeadFromKanban(leadId: string) {
-  const { data: kanban, isLoading } = useQuery({
-    queryKey: ["sales-leads"],
-    queryFn: () => getLeadsKanban()
+function useLeadById(leadId: string) {
+  const { data: lead = null, isLoading } = useQuery({
+    queryKey: ["sales-lead", leadId],
+    queryFn: () => getSalesLeadById(leadId),
+    enabled: Boolean(leadId)
   });
-
-  const lead = useMemo(
-    () => kanban?.allLeads.find(item => item.id === leadId) ?? null,
-    [kanban?.allLeads, leadId]
-  );
 
   return { lead, isLoading };
 }
@@ -100,6 +99,8 @@ function ActivityReadonlyFields({ lead }: { lead: SalesLead }) {
         <ReadonlyField label="Follow-up date" value={formatLeadDateTime(lead.followUpAt)} />
       ) : null}
       {lead.location ? <ReadonlyField label="City" value={lead.location} /> : null}
+      {lead.state ? <ReadonlyField label="State" value={lead.state} /> : null}
+      {lead.country ? <ReadonlyField label="Country" value={lead.country} /> : null}
       {lead.callingFeedback ? (
         <ReadonlyField label="Calling feedback" value={lead.callingFeedback} />
       ) : null}
@@ -125,7 +126,7 @@ export const LeadDetailScreen: React.FC = () => {
   const [activityErrors, setActivityErrors] = useState<{ companyWebsite?: string | null; briefSummary?: string | null }>({});
   const scrollRef = useRef<ScrollView>(null);
 
-  const { lead, isLoading } = useLeadFromKanban(leadId);
+  const { lead, isLoading } = useLeadById(leadId);
 
   useEffect(() => {
     if (lead) {
@@ -146,6 +147,7 @@ export const LeadDetailScreen: React.FC = () => {
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["sales-leads"] });
+    void queryClient.invalidateQueries({ queryKey: ["sales-lead", leadId] });
     void queryClient.invalidateQueries({ queryKey: ["sales-follow-ups", leadId] });
     void queryClient.invalidateQueries({ queryKey: ["sales", "proposals", leadId] });
   }, [queryClient, leadId]);
@@ -238,10 +240,19 @@ export const LeadDetailScreen: React.FC = () => {
 
   const handleStageChange = useCallback(
     (stage: SpancoStage) => {
-      if (!canManageLeads) return;
+      if (!canManageLeads || lead == null) return;
+      if (lead.status !== "open") {
+        toast.error("Stage cannot be changed on a closed or won lead");
+        return;
+      }
+      const check = canTransitionLeadStage(lead.stage, stage);
+      if (!check.ok) {
+        toast.error(check.message);
+        return;
+      }
       stageMutation.mutate(stage);
     },
-    [canManageLeads, stageMutation]
+    [canManageLeads, lead, stageMutation, toast]
   );
 
   const handleLeadTypeChange = useCallback(
@@ -250,6 +261,16 @@ export const LeadDetailScreen: React.FC = () => {
       leadTypeMutation.mutate(nextType);
     },
     [canManageLeads, leadTypeMutation]
+  );
+
+  const allowedStageOptions = useMemo(
+    () => getAllowedTargetStages(lead?.stage),
+    [lead?.stage]
+  );
+
+  const followUpDisplay = useMemo(
+    () => getFollowUpDisplayState(lead?.followUpAt ?? null, lead?.stage),
+    [lead?.followUpAt, lead?.stage]
   );
 
   if (isLoading || lead == null) {
@@ -261,9 +282,14 @@ export const LeadDetailScreen: React.FC = () => {
   }
 
   const stageColors = getStageColor(lead.stage);
-  const scheduleBucket = getLeadScheduleBucket(lead.followUpAt);
-  const scheduleColors = scheduleBucket ? getBucketColors(scheduleBucket) : null;
-  const heroAccent = scheduleColors?.accent ?? stageColors.accent;
+  const canChangeStage = canManageLeads && lead.status === "open";
+  const scheduleColors =
+    followUpDisplay.bucket !== "unset"
+      ? getBucketColors(followUpDisplay.bucket as "past" | "today" | "future")
+      : null;
+  const heroAccent = followUpDisplay.isOverdue
+    ? theme.colors.error
+    : scheduleColors?.accent ?? stageColors.accent;
 
   return (
     <ScreenLayout variant="content">
@@ -316,6 +342,14 @@ export const LeadDetailScreen: React.FC = () => {
               }
             />
             <LabelValueRow label="Email" value={lead.email || "—"} />
+            {(lead.location || lead.state) ? (
+              <LabelValueRow
+                label="City"
+                value={
+                  [lead.location, lead.state].filter(part => part?.trim()).join(", ") || "—"
+                }
+              />
+            ) : null}
             <LabelValueRow label="Owner" value={lead.owner?.name ?? "—"} />
             <LabelValueRow
               label="Assignees"
@@ -336,13 +370,23 @@ export const LeadDetailScreen: React.FC = () => {
               <Ionicons
                 name="calendar-outline"
                 size={16}
-                color={scheduleColors?.text ?? theme.colors.textSecondary}
+                color={
+                  followUpDisplay.isOverdue
+                    ? theme.colors.error
+                    : scheduleColors?.text ?? theme.colors.textSecondary
+                }
               />
-              <Text style={styles.nextFollowUpLabel}>Next follow-up</Text>
+              <Text style={styles.nextFollowUpLabel}>
+                {followUpDisplay.isOverdue ? "Overdue follow-up" : "Next follow-up"}
+              </Text>
               <Text
                 style={[
                   styles.nextFollowUpValue,
-                  scheduleColors ? { color: scheduleColors.text } : null
+                  followUpDisplay.isOverdue
+                    ? { color: theme.colors.error }
+                    : scheduleColors
+                      ? { color: scheduleColors.text }
+                      : null
                 ]}
               >
                 {formatLeadDateTime(lead.followUpAt)}
@@ -377,7 +421,8 @@ export const LeadDetailScreen: React.FC = () => {
               <LeadStagePicker
                 value={lead.stage}
                 onSelect={handleStageChange}
-                disabled={stageMutation.isPending}
+                disabled={!canChangeStage || stageMutation.isPending}
+                allowedStages={allowedStageOptions}
               />
             </>
           ) : (
@@ -458,7 +503,13 @@ export const LeadDetailScreen: React.FC = () => {
         ) : null}
 
         <View style={styles.proposalsSection}>
-          <LeadProposalsPanel leadId={leadId} leadCompanyName={lead.companyName} />
+          <LeadProposalsPanel
+            leadId={leadId}
+            leadCompanyName={lead.companyName}
+            leadContactName={lead.contactName}
+            leadEmail={lead.email}
+            leadPhone={lead.phone}
+          />
         </View>
       </KeyboardAwareScrollView>
     </ScreenLayout>

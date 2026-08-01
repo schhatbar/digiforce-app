@@ -1,11 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@theme/theme";
-import type { LeadBookingStatus } from "@api/salesApi";
+import type { BookingOverdueItem } from "@utils/bookingStatusUtils";
 
 interface BookingBlockedBannerProps {
-  status: LeadBookingStatus;
+  items: BookingOverdueItem[];
   onOpenLead?: (leadId: string) => void;
 }
 
@@ -13,47 +13,63 @@ function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString();
+  return d.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
 }
 
 export const BookingBlockedBanner: React.FC<BookingBlockedBannerProps> = ({
-  status,
+  items,
   onOpenLead
 }) => {
-  if (!status.blocked) return null;
+  const count = items.length;
+  const title = useMemo(() => {
+    if (count === 1) return "1 overdue follow-up needs attention";
+    return `${count} overdue follow-ups need attention`;
+  }, [count]);
+
+  if (count === 0) return null;
 
   return (
     <View style={styles.box}>
       <View style={styles.header}>
-        <Ionicons name="alert-circle" size={20} color="#B45309" />
-        <Text style={styles.title}>Update overdue follow-ups first</Text>
-      </View>
-      <Text style={styles.body}>
-        Set follow-up dates to today or later before booking a new call or meeting.
-      </Text>
-      {status.overdueLeads.map(item => (
-        <Pressable
-          key={item.id}
-          style={styles.row}
-          onPress={() => onOpenLead?.(item.id)}
-          disabled={!onOpenLead}
-        >
-          <Text style={styles.rowText}>
-            {item.companyName} · follow-up {formatDate(item.followUpAt)}
+        <View style={styles.headerIcon}>
+          <Ionicons name="alert-circle" size={20} color="#B91C1C" />
+        </View>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.body}>
+            Open the lead below and set the follow-up to today or later before booking a new
+            call or meeting.
           </Text>
-          {onOpenLead ? <Ionicons name="chevron-forward" size={16} color="#92400E" /> : null}
-        </Pressable>
-      ))}
-      {status.overdueFollowUps.map(item => (
+        </View>
+      </View>
+
+      {items.map(item => (
         <Pressable
-          key={item.id}
-          style={styles.row}
-          onPress={() => item.leadId && onOpenLead?.(item.leadId)}
-          disabled={!onOpenLead || !item.leadId}
+          key={item.key}
+          style={({ pressed }) => [styles.row, pressed && onOpenLead && styles.rowPressed]}
+          onPress={() => onOpenLead?.(item.leadId)}
+          disabled={!onOpenLead}
+          accessibilityRole="button"
+          accessibilityLabel={`Open overdue lead ${item.companyName}`}
         >
-          <Text style={styles.rowText}>Follow-up task · due {formatDate(item.dueAt)}</Text>
-          {onOpenLead && item.leadId ? (
-            <Ionicons name="chevron-forward" size={16} color="#92400E" />
+          <View style={styles.rowMain}>
+            <Text style={styles.rowCompany} numberOfLines={1}>
+              {item.companyName}
+            </Text>
+            <Text style={styles.rowMeta}>
+              {item.source === "followUp" ? "Follow-up task" : "Lead follow-up"} · due{" "}
+              {formatDate(item.followUpAt)}
+            </Text>
+          </View>
+          {onOpenLead ? (
+            <View style={styles.openBtn}>
+              <Text style={styles.openBtnText}>Open</Text>
+              <Ionicons name="chevron-forward" size={14} color="#B91C1C" />
+            </View>
           ) : null}
         </Pressable>
       ))}
@@ -67,37 +83,81 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(2),
     padding: theme.spacing(3),
     borderRadius: 12,
-    backgroundColor: "#FFFBEB",
+    backgroundColor: "#FEF2F2",
     borderWidth: 1,
-    borderColor: "#FDE68A"
+    borderColor: "#FECACA"
   },
   header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: theme.spacing(2),
-    marginBottom: theme.spacing(1)
+    marginBottom: theme.spacing(2)
+  },
+  headerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FEE2E2"
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0
   },
   title: {
     fontSize: 15,
-    fontWeight: "700",
-    color: "#92400E"
+    fontWeight: "800",
+    color: "#991B1B"
   },
   body: {
+    marginTop: 4,
     fontSize: 13,
     lineHeight: 18,
-    color: "#92400E",
-    marginBottom: theme.spacing(2)
+    color: "#B91C1C"
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: theme.spacing(1)
+    gap: theme.spacing(2),
+    paddingVertical: theme.spacing(2),
+    paddingHorizontal: theme.spacing(2),
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    marginBottom: theme.spacing(1.5)
   },
-  rowText: {
+  rowPressed: {
+    opacity: 0.9,
+    backgroundColor: "#FFF5F5"
+  },
+  rowMain: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#78350F"
+    minWidth: 0
+  },
+  rowCompany: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: theme.colors.text
+  },
+  rowMeta: {
+    marginTop: 2,
+    fontSize: 12,
+    color: theme.colors.textSecondary
+  },
+  openBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingHorizontal: theme.spacing(2),
+    paddingVertical: theme.spacing(1.5),
+    borderRadius: 999,
+    backgroundColor: "#FEE2E2"
+  },
+  openBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#B91C1C"
   }
 });

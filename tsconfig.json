@@ -45,6 +45,9 @@
       "@config/*": [
         "config/*"
       ],
+      "@constants/*": [
+        "constants/*"
+      ],
       "@services/*": [
         "services/*"
       ],

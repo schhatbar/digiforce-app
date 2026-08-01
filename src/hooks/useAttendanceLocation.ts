@@ -35,7 +35,7 @@ export async function getAttendanceClockInLocation(): Promise<AttendanceLocation
       return {
         ok: false,
         code: "denied",
-        message: "Location permission is required to clock in. Allow location access for DigiForce in settings."
+        message: "Location permission is required for attendance punches. Allow location access for DigiForce in settings."
       };
     }
 

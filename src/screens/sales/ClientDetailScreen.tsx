@@ -16,6 +16,7 @@ import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView"
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { ClientCredentialsSection } from "@components/clients/ClientCredentialsSection";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
@@ -95,7 +96,13 @@ function FeedbackRow({
 export const ClientDetailScreen: React.FC = () => {
   const { clientId } = useRoute<RouteProp<RootStackParamList, "ClientDetail">>().params;
   const queryClient = useQueryClient();
-  const { canUpdateClients, canUpdateClientFeedback } = usePermissions();
+  const {
+    canUpdateClients,
+    canUpdateClientFeedback,
+    canViewClientCredentials,
+    canManageClientCredentials,
+    canRevealClientCredentials
+  } = usePermissions();
 
   const [companyName, setCompanyName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
@@ -199,6 +206,13 @@ export const ClientDetailScreen: React.FC = () => {
             </>
           )}
         </AppCard>
+
+        <ClientCredentialsSection
+          clientId={clientId}
+          canView={canViewClientCredentials}
+          canManage={canManageClientCredentials}
+          canReveal={canRevealClientCredentials}
+        />
 
         <Text style={styles.sectionTitle}>Feedback</Text>
         {feedbackLoading ? (

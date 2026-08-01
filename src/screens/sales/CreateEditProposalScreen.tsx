@@ -12,7 +12,7 @@ import {
   reopenProposal,
   updateProposal
 } from "@api/proposalsApi";
-import { getLeadsKanban } from "@api/salesApi";
+import { getSalesLeadById } from "@api/salesApi";
 import { AppButton } from "@components/ui/AppButton";
 import { AppCard } from "@components/ui/AppCard";
 import { AppDatePicker } from "@components/ui/AppDatePicker";
@@ -21,11 +21,16 @@ import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView"
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ProposalAddonsEditor } from "@components/sales/ProposalAddonsEditor";
 import { ProposalPackageLinesEditor } from "@components/sales/ProposalPackageLinesEditor";
+import { LeadSearchPicker } from "@components/sales/LeadSearchPicker";
+import { ProposalTotalsCard } from "@components/sales/ProposalTotalsCard";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
+import { useAppToast } from "@hooks/useAppToast";
+import { useNavigationBottomPadding } from "@hooks/useLayoutInsets";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
+import type { SalesLead } from "@types/domain";
 import {
   editableAddonLinesToApiPayload,
   savedAddonLinesToEditable,
@@ -35,9 +40,11 @@ import {
   computeEditableProposalTotals,
   editableLinesToApiPayload,
   formatInr,
+  hasEditableProposalPackageContent,
   savedProposalLinesToEditable,
   type EditableProposalPackageLine
 } from "@utils/proposalPackageLines";
+import { PROPOSAL_PACKAGES_REQUIRED_MESSAGE } from "@utils/proposalSend";
 import {
   addDaysToIsoDate,
   DEFAULT_VALIDITY_DAYS,
@@ -65,8 +72,7 @@ export const CreateEditProposalScreen: React.FC = () => {
   const isEdit = Boolean(proposalId);
 
   const [linkMode, setLinkMode] = useState<LinkMode>(initialLeadId ? "lead" : "standalone");
-  const [selectedLeadId, setSelectedLeadId] = useState(initialLeadId ?? "");
-  const [leadSearch, setLeadSearch] = useState("");
+  const [selectedLead, setSelectedLead] = useState<SalesLead | null>(null);
   const [company, setCompany] = useState("");
   const [contact, setContact] = useState("");
   const [email, setEmail] = useState("");
@@ -91,24 +97,27 @@ export const CreateEditProposalScreen: React.FC = () => {
   });
 
   const linkValidityDays = defaults?.linkValidityDays ?? DEFAULT_VALIDITY_DAYS;
+  const scrollBottomPadding = useNavigationBottomPadding({ extra: 88 });
+  const toast = useAppToast();
 
-  const { data: kanban, isLoading: leadsLoading } = useQuery({
-    queryKey: ["sales-leads", leadSearch],
-    queryFn: () => getLeadsKanban({ query: leadSearch.trim() || undefined }),
-    enabled: !isEdit && linkMode === "lead"
+  const { data: initialLead } = useQuery({
+    queryKey: ["sales-lead", initialLeadId],
+    queryFn: () => getSalesLeadById(String(initialLeadId)),
+    enabled: !isEdit && Boolean(initialLeadId) && selectedLead == null
   });
 
-  const leadOptions = useMemo(() => kanban?.allLeads ?? [], [kanban?.allLeads]);
-  const selectedLead = useMemo(
-    () => leadOptions.find(lead => lead.id === selectedLeadId) ?? null,
-    [leadOptions, selectedLeadId]
-  );
+  useEffect(() => {
+    if (!initialLeadId || selectedLead != null || !initialLead) return;
+    setSelectedLead(initialLead);
+  }, [initialLeadId, initialLead, selectedLead]);
+
+  const selectedLeadId = selectedLead?.id ?? "";
 
   useEffect(() => {
     if (!existing) return;
     setNeedsReopen(canReopenProposal(existing.status));
     setLinkMode(existing.leadId ? "lead" : "standalone");
-    setSelectedLeadId(existing.leadId ?? "");
+    setSelectedLead(null);
     setCompany(existing.clientSnapshot.company ?? "");
     setContact(existing.clientSnapshot.contact ?? "");
     setEmail(existing.clientSnapshot.email ?? "");
@@ -122,7 +131,6 @@ export const CreateEditProposalScreen: React.FC = () => {
       isoDateFromApiDate(existing.publicViewExpiresAt) ||
       addDaysToIsoDate(linkValidityDays);
     setValidUntil(parseValidUntilDate(expiry));
-    setLeadSearch("");
   }, [existing, linkValidityDays]);
 
   useEffect(() => {
@@ -198,7 +206,10 @@ export const CreateEditProposalScreen: React.FC = () => {
     onSuccess: ({ saved, openSend }) => {
       invalidate(saved.leadId);
       if (openSend) {
-        navigation.replace("SendProposal", { proposalId: saved.id });
+        navigation.replace("SendProposal", {
+          proposalId: saved.id,
+          leadId: saved.leadId ?? initialLeadId ?? undefined
+        });
         return;
       }
       navigation.replace("ProposalDetail", { proposalId: saved.id });
@@ -221,6 +232,10 @@ export const CreateEditProposalScreen: React.FC = () => {
         Alert.alert("Validation", "Select a lead to link this proposal.");
         return;
       }
+      if (openSend && !hasEditableProposalPackageContent(packageLines)) {
+        toast.error(PROPOSAL_PACKAGES_REQUIRED_MESSAGE);
+        return;
+      }
       saveMutation.mutate({ openSend });
     },
     [
@@ -230,8 +245,10 @@ export const CreateEditProposalScreen: React.FC = () => {
       isEdit,
       linkMode,
       needsReopen,
+      packageLines,
       saveMutation,
-      selectedLeadId
+      selectedLeadId,
+      toast
     ]
   );
 
@@ -254,13 +271,25 @@ export const CreateEditProposalScreen: React.FC = () => {
   return (
     <ScreenLayout variant="content">
       <KeyboardAwareScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
       >
         <ScreenHeader
           title={isEdit ? "Edit proposal" : "New proposal"}
           subtitle="Packages, add-ons, pricing, and client details"
           icon="document-text-outline"
         />
+
+        <AppCard style={styles.liveTotalCard}>
+          <Text style={styles.liveTotalLabel}>Estimated total</Text>
+          <Text style={styles.liveTotalValue}>{formatInr(totals.total)}</Text>
+          <ProposalTotalsCard
+            subtotal={totals.subtotal}
+            tax={totals.tax}
+            total={totals.total}
+            includeGst={includeGst}
+            compact
+          />
+        </AppCard>
 
         {needsReopen ? (
           <AppCard style={styles.reopenCard}>
@@ -284,7 +313,10 @@ export const CreateEditProposalScreen: React.FC = () => {
               <ModeChip
                 label="Standalone"
                 active={linkMode === "standalone"}
-                onPress={() => setLinkMode("standalone")}
+                onPress={() => {
+                  setLinkMode("standalone");
+                  setSelectedLead(null);
+                }}
               />
               <ModeChip
                 label="Link lead"
@@ -293,39 +325,23 @@ export const CreateEditProposalScreen: React.FC = () => {
               />
             </View>
             {linkMode === "lead" ? (
-              <>
-                <AppTextInput
-                  label="Search leads"
-                  value={leadSearch}
-                  onChangeText={setLeadSearch}
-                  placeholder="Company or contact"
-                />
-                {leadsLoading ? <LoadingSpinner /> : null}
-                <View style={styles.leadList}>
-                  {leadOptions.slice(0, 30).map(lead => (
-                    <Pressable
-                      key={lead.id}
-                      style={[
-                        styles.leadOption,
-                        selectedLeadId === lead.id && styles.leadOptionActive
-                      ]}
-                      onPress={() => setSelectedLeadId(lead.id)}
-                    >
-                      <Text style={styles.leadOptionTitle}>{lead.companyName}</Text>
-                      <Text style={styles.leadOptionMeta}>
-                        {lead.stage} · {lead.contactName || lead.phone}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </>
+              <LeadSearchPicker selectedLead={selectedLead} onSelectLead={setSelectedLead} />
             ) : null}
+          </AppCard>
+        ) : null}
+
+        {isEdit && existing?.leadId ? (
+          <AppCard>
+            <Text style={styles.sectionLabel}>Linked lead</Text>
+            <Text style={styles.linkedLeadName}>
+              {existing.leadCompanyName || "Lead in pipeline"}
+            </Text>
           </AppCard>
         ) : null}
 
         <AppCard>
           <Text style={styles.sectionLabel}>Client snapshot</Text>
-          <AppTextInput label="Company *" value={company} onChangeText={setCompany} editable={!needsReopen} />
+          <AppTextInput label="Company *" value={company} onChangeText={setCompany} editable={!needsReopen && (linkMode !== "lead" || isEdit || !selectedLead)} />
           <AppTextInput label="Contact" value={contact} onChangeText={setContact} editable={!needsReopen} />
           <AppTextInput
             label="Email"
@@ -357,10 +373,6 @@ export const CreateEditProposalScreen: React.FC = () => {
             <Text style={styles.switchLabel}>Include GST (18%)</Text>
             <Switch value={includeGst} onValueChange={setIncludeGst} disabled={needsReopen} />
           </View>
-          <Text style={styles.liveTotal}>
-            Estimated total: {formatInr(totals.total)}
-            {includeGst ? ` (incl. GST ${formatInr(totals.tax)})` : ""}
-          </Text>
         </AppCard>
 
         <AppCard>
@@ -471,28 +483,10 @@ const styles = StyleSheet.create({
   modeChipTextActive: {
     color: theme.colors.primaryDark
   },
-  leadList: {
-    gap: 8
-  },
-  leadOption: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 10,
-    padding: theme.spacing(2)
-  },
-  leadOptionActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryLight
-  },
-  leadOptionTitle: {
-    fontSize: 14,
+  linkedLeadName: {
+    fontSize: 15,
     fontWeight: "700",
     color: theme.colors.text
-  },
-  leadOptionMeta: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginTop: 2
   },
   switchRow: {
     flexDirection: "row",
@@ -510,10 +504,21 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     marginTop: theme.spacing(1)
   },
-  liveTotal: {
-    marginTop: theme.spacing(2),
-    fontSize: 14,
+  liveTotalCard: {
+    gap: theme.spacing(2),
+    backgroundColor: theme.colors.primaryLight,
+    borderColor: theme.colors.primary
+  },
+  liveTotalLabel: {
+    fontSize: 11,
     fontWeight: "700",
+    color: theme.colors.primaryDark,
+    textTransform: "uppercase",
+    letterSpacing: 0.4
+  },
+  liveTotalValue: {
+    fontSize: 24,
+    fontWeight: "800",
     color: theme.colors.primaryDark
   },
   actions: {

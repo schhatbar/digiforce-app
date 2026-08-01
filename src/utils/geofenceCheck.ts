@@ -38,7 +38,7 @@ function isValidCoordinate(lat: number, lng: number): boolean {
   );
 }
 
-/** Client-side geofence preview — mirrors backend attendanceGeofenceService.checkGeofenceDistance. */
+/** Offline fallback when /geofence-check is unreachable — mirrors backend haversine logic. */
 export function computeGeofenceCheck(
   settings: AttendanceGeofenceSettings,
   params: { latitude: number; longitude: number; accuracy?: number }
@@ -56,7 +56,9 @@ export function computeGeofenceCheck(
       radiusMeters,
       officeName,
       configured: settings.configured,
-      accuracy: params.accuracy ?? null
+      accuracy: params.accuracy ?? null,
+      branchId: settings.branchId ?? null,
+      source: settings.source ?? "config"
     };
   }
 
@@ -75,7 +77,9 @@ export function computeGeofenceCheck(
       effectiveDistanceMeters: null,
       radiusMeters,
       officeName,
-      accuracy: params.accuracy ?? null
+      accuracy: params.accuracy ?? null,
+      branchId: settings.branchId ?? null,
+      source: settings.source ?? "config"
     };
   }
 
@@ -112,6 +116,8 @@ export function computeGeofenceCheck(
     accuracy:
       params.accuracy != null && params.accuracy > 0
         ? Math.round(params.accuracy * 10) / 10
-        : null
+        : null,
+    branchId: settings.branchId ?? null,
+    source: settings.source ?? "config"
   };
 }

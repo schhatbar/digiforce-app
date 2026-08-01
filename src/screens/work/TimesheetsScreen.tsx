@@ -79,11 +79,12 @@ export const TimesheetsScreen: React.FC = () => {
   const [minutes, setMinutes] = useState("");
   const [note, setNote] = useState("");
 
-  const { data: tasks = [] } = useQuery({
+  const { data: taskList } = useQuery({
     queryKey: ["tasks"],
     queryFn: () => listTasks(),
     enabled: canCreateTimeLog
   });
+  const tasks = taskList?.tasks ?? [];
 
   const { data = [], isLoading, isRefetching, isError, error, refetch } = useQuery({
     queryKey: ["timesheets", fromDate, toDate],

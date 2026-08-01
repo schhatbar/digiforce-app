@@ -32,6 +32,8 @@ export function buildActivityNotes(
       lines.push(`Meeting mode: ${formatMeetingMode(draft.meetingMode)}`);
     }
     appendLine(lines, "City", draft.location);
+    appendLine(lines, "State", draft.state);
+    appendLine(lines, "Country", draft.country);
     appendLine(lines, "Brief summary", draft.briefSummary);
   } else {
     if (draft.firstCallAt) {
@@ -59,6 +61,8 @@ function resolveFollowUpType(
 function buildPatchLeadBody(draft: LeadActivityFieldsValue) {
   return {
     location: trimOrUndefined(draft.location),
+    state: trimOrUndefined(draft.state),
+    country: trimOrUndefined(draft.country),
     productPitch: trimOrUndefined(draft.productPitch),
     notes: trimOrUndefined(draft.notes),
     companyWebsite: draft.companyWebsite,

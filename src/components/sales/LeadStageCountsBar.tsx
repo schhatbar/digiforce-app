@@ -76,8 +76,10 @@ export const LeadStageCountsBar: React.FC<LeadStageCountsBarProps> = ({
                 styles.chip,
                 {
                   backgroundColor: isSelected ? colors.bg : theme.colors.background,
-                  borderColor: isSelected ? colors.accent : theme.colors.border
+                  borderColor: isSelected ? colors.accent : theme.colors.border,
+                  borderWidth: isSelected ? 2.5 : 1
                 },
+                isSelected ? styles.chipSelectedStrong : null,
                 pressed && onStagePress ? styles.chipPressed : null
               ]}
             >
@@ -150,6 +152,13 @@ const styles = StyleSheet.create({
   chipSelected: {
     backgroundColor: theme.colors.primaryLight,
     borderColor: theme.colors.primary
+  },
+  chipSelectedStrong: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 3
   },
   chipPressed: {
     opacity: 0.88

@@ -1,9 +1,9 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { AppCard } from "@components/ui/AppCard";
+import { ClaySurface } from "@components/ui/ClaySurface";
 import { MOBILE_MODULE_UNAVAILABLE_MESSAGE } from "@config/mobileMenuConfig";
-import { theme } from "@theme/theme";
+import { useAppTheme } from "@hooks/useAppTheme";
 
 type TabIconName = keyof typeof Ionicons.glyphMap;
 
@@ -20,75 +20,96 @@ export const MenuModuleCard: React.FC<MenuModuleCardProps> = ({
   implemented,
   onPress
 }) => {
+  const { theme } = useAppTheme();
   const iconName = (icon in Ionicons.glyphMap ? icon : "ellipse-outline") as TabIconName;
 
   if (implemented) {
     return (
-      <Pressable
+      <ClaySurface
         onPress={onPress}
-        accessibilityRole="button"
         accessibilityLabel={label}
-        style={({ pressed }) => [pressed && styles.pressed]}
+        radius={theme.radius.xl}
+        padding={theme.spacing(3)}
+        style={styles.card}
       >
-        <AppCard style={styles.card}>
-          <View style={styles.row}>
-            <View style={[styles.iconWrap, styles.iconWrapActive]}>
-              <Ionicons name={iconName} size={22} color={theme.colors.primary} />
-            </View>
-            <View style={styles.body}>
-              <Text style={styles.label}>{label}</Text>
-              <Text style={styles.hint}>Open in mobile app</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+        <View style={styles.row}>
+          <View
+            style={[
+              styles.iconWrap,
+              {
+                backgroundColor: theme.colors.primaryLight,
+                borderColor: theme.colors.clayHighlight
+              }
+            ]}
+          >
+            <Ionicons name={iconName} size={22} color={theme.colors.primary} />
           </View>
-        </AppCard>
-      </Pressable>
+          <View style={styles.body}>
+            <Text style={[styles.label, { color: theme.colors.text }]}>{label}</Text>
+            <Text style={[styles.hint, { color: theme.colors.textSecondary }]}>
+              Open in mobile app
+            </Text>
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={theme.colors.textSecondary}
+            style={styles.chevron}
+          />
+        </View>
+      </ClaySurface>
     );
   }
 
   return (
-    <AppCard style={[styles.card, styles.cardPending]}>
+    <ClaySurface
+      radius={theme.radius.xl}
+      padding={theme.spacing(3)}
+      backgroundColor={theme.colors.clayCanvas}
+      style={styles.card}
+    >
       <View style={styles.row}>
-        <View style={[styles.iconWrap, styles.iconWrapPending]}>
+        <View
+          style={[
+            styles.iconWrap,
+            {
+              backgroundColor: theme.colors.chipInactiveBg,
+              borderColor: theme.colors.clayHighlight
+            }
+          ]}
+        >
           <Ionicons name="lock-closed-outline" size={20} color={theme.colors.textSecondary} />
         </View>
         <View style={styles.body}>
-          <Text style={styles.label}>{label}</Text>
-          <Text style={styles.pendingMessage}>{MOBILE_MODULE_UNAVAILABLE_MESSAGE}</Text>
+          <Text style={[styles.label, { color: theme.colors.text }]}>{label}</Text>
+          <Text style={[styles.pendingMessage, { color: theme.colors.textSecondary }]}>
+            {MOBILE_MODULE_UNAVAILABLE_MESSAGE}
+          </Text>
         </View>
       </View>
-    </AppCard>
+    </ClaySurface>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    marginBottom: theme.spacing(2)
-  },
-  cardPending: {
-    backgroundColor: theme.colors.background,
-    borderStyle: "dashed"
-  },
-  pressed: {
-    opacity: 0.92
+    marginBottom: 10
   },
   row: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: theme.spacing(2)
+    alignItems: "center",
+    gap: 12
+  },
+  chevron: {
+    marginLeft: 4
   },
   iconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 16,
     alignItems: "center",
-    justifyContent: "center"
-  },
-  iconWrapActive: {
-    backgroundColor: `${theme.colors.primary}14`
-  },
-  iconWrapPending: {
-    backgroundColor: theme.colors.border
+    justifyContent: "center",
+    borderTopWidth: 1
   },
   body: {
     flex: 1
@@ -96,17 +117,14 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: "700",
-    color: theme.colors.text,
-    marginBottom: theme.spacing(0.5)
+    marginBottom: 2
   },
   hint: {
     fontSize: 13,
-    color: theme.colors.primary,
-    fontWeight: "600"
+    fontWeight: "500"
   },
   pendingMessage: {
     fontSize: 13,
-    lineHeight: 18,
-    color: theme.colors.textSecondary
+    lineHeight: 18
   }
 });

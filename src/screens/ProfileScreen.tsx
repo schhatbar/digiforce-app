@@ -9,7 +9,9 @@ import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { ProfileActionRow } from "@components/profile/ProfileActionRow";
 import { ProfileInfoRow } from "@components/profile/ProfileInfoRow";
+import { ThemePresetPicker } from "@components/profile/ThemePresetPicker";
 import { useMobileMenu } from "@hooks/useMobileMenu";
+import { useAppTheme } from "@hooks/useAppTheme";
 import { APP_NAME } from "@config/appConfig";
 import { getApiBaseUrl } from "@config/env";
 import { formatUserRoleLabels, getUserRoleLabels } from "@utils/formatUserRoles";
@@ -24,9 +26,10 @@ function AccessStat({
   label: string;
   tone: "primary" | "muted" | "warning";
 }) {
+  const { theme: appTheme } = useAppTheme();
   const toneStyles = {
-    primary: { bg: theme.colors.primaryLight, fg: theme.colors.primaryDark },
-    muted: { bg: theme.colors.background, fg: theme.colors.textSecondary },
+    primary: { bg: appTheme.colors.primaryLight, fg: appTheme.colors.primaryDark },
+    muted: { bg: appTheme.colors.chipInactiveBg, fg: appTheme.colors.textSecondary },
     warning: { bg: "#FEF3C7", fg: "#B45309" }
   }[tone];
 
@@ -40,6 +43,7 @@ function AccessStat({
 
 export const ProfileScreen: React.FC = () => {
   const { user, logout, loading } = useAuth();
+  const { theme: appTheme } = useAppTheme();
   const {
     hasAnyMenuAccess,
     hasImplementedModule,
@@ -65,7 +69,7 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <ScreenLayout>
-      <View style={styles.screen}>
+      <View style={[styles.screen, { backgroundColor: appTheme.colors.background }]}>
         <ScreenHeader
           title="Profile"
           subtitle="Account & mobile access"
@@ -76,9 +80,17 @@ export const ProfileScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.container}
         >
-        <View style={styles.hero}>
-          <View style={styles.heroGlow} />
-          <View style={styles.avatarRing}>
+        <View
+          style={[
+            styles.hero,
+            {
+              borderColor: `${appTheme.colors.primary}33`,
+              shadowColor: appTheme.colors.primary
+            }
+          ]}
+        >
+          <View style={[styles.heroGlow, { backgroundColor: appTheme.colors.primaryLight }]} />
+          <View style={[styles.avatarRing, { borderColor: appTheme.colors.primaryLight }]}>
             <Avatar name={user.name} avatarUrl={user.avatarUrl} size={88} />
           </View>
           <Text style={styles.name}>{user.name}</Text>
@@ -87,8 +99,19 @@ export const ProfileScreen: React.FC = () => {
           {roleLabels.length > 0 ? (
             <View style={styles.rolesWrap}>
               {roleLabels.map(label => (
-                <View key={label} style={styles.roleBadge}>
-                  <Text style={styles.roleText}>{label}</Text>
+                <View
+                  key={label}
+                  style={[
+                    styles.roleBadge,
+                    {
+                      backgroundColor: appTheme.colors.primaryLight,
+                      borderColor: `${appTheme.colors.primary}22`
+                    }
+                  ]}
+                >
+                  <Text style={[styles.roleText, { color: appTheme.colors.primaryDark }]}>
+                    {label}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -110,8 +133,10 @@ export const ProfileScreen: React.FC = () => {
         <Text style={styles.sectionTitle}>Mobile access</Text>
         <AppCard style={styles.sectionCard}>
           <View style={styles.accessHeader}>
-            <View style={styles.accessIconWrap}>
-              <Ionicons name="grid-outline" size={22} color={theme.colors.primary} />
+            <View
+              style={[styles.accessIconWrap, { backgroundColor: appTheme.colors.primaryLight }]}
+            >
+              <Ionicons name="grid-outline" size={22} color={appTheme.colors.primary} />
             </View>
             <View style={styles.accessTextCol}>
               <Text style={styles.accessTitle}>Module permissions</Text>
@@ -144,9 +169,17 @@ export const ProfileScreen: React.FC = () => {
         ) : null}
 
         {hasAnyMenuAccess && !hasImplementedModule && hasPendingModule ? (
-          <View style={[styles.noticeCard, styles.noticeCardInfo]}>
+          <View
+            style={[
+              styles.noticeCard,
+              {
+                backgroundColor: appTheme.colors.primaryLight,
+                borderColor: `${appTheme.colors.primary}33`
+              }
+            ]}
+          >
             <View style={[styles.noticeIconWrap, styles.noticeIconWrapInfo]}>
-              <Ionicons name="information-circle-outline" size={20} color={theme.colors.primary} />
+              <Ionicons name="information-circle-outline" size={20} color={appTheme.colors.primary} />
             </View>
             <View style={styles.noticeBody}>
               <Text style={styles.noticeTitle}>Mobile access pending</Text>
@@ -156,6 +189,11 @@ export const ProfileScreen: React.FC = () => {
             </View>
           </View>
         ) : null}
+
+        <Text style={styles.sectionTitle}>Appearance</Text>
+        <AppCard style={[styles.sectionCard, styles.themeCard]}>
+          <ThemePresetPicker />
+        </AppCard>
 
         <Text style={styles.sectionTitle}>Actions</Text>
         <ProfileActionRow
@@ -285,6 +323,9 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(4),
     paddingHorizontal: theme.spacing(3),
     paddingVertical: 0
+  },
+  themeCard: {
+    paddingVertical: theme.spacing(3)
   },
   accessHeader: {
     flexDirection: "row",

@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, bottomSheetOptionStyles } from "@components/ui/BottomSheetModal";
-import { STAGE_LABELS, SPANCO_STAGES } from "@config/salesSpanco";
+import { STAGE_LABELS } from "@config/salesSpanco";
 import { theme } from "@theme/theme";
 import type { SpancoStage } from "@types/domain";
+import { getAllowedTargetStages } from "@utils/salesPipelineStage";
 
 interface LeadStagePickerProps {
   value: SpancoStage;
@@ -11,6 +12,8 @@ interface LeadStagePickerProps {
   label?: string;
   disabled?: boolean;
   embedded?: boolean;
+  /** When set, only these stages appear (e.g. no backward moves from Closure). */
+  allowedStages?: SpancoStage[];
 }
 
 export const LeadStagePicker: React.FC<LeadStagePickerProps> = ({
@@ -18,9 +21,11 @@ export const LeadStagePicker: React.FC<LeadStagePickerProps> = ({
   onSelect,
   label = "SPANCO stage",
   disabled = false,
-  embedded = false
+  embedded = false,
+  allowedStages
 }) => {
   const [visible, setVisible] = useState(false);
+  const stageOptions = allowedStages ?? getAllowedTargetStages(value);
 
   const open = () => {
     if (!disabled) setVisible(true);
@@ -45,7 +50,7 @@ export const LeadStagePicker: React.FC<LeadStagePickerProps> = ({
         </Pressable>
       </View>
       <BottomSheetModal visible={visible} onClose={close} title="Move lead to stage">
-        {SPANCO_STAGES.map(stage => (
+        {stageOptions.map(stage => (
           <Pressable
             key={stage}
             style={[

@@ -1,48 +1,77 @@
-import React, { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { FilterSelectField } from "@components/ui/FilterSelectField";
-import { listSalesCities } from "@api/citiesApi";
+import React from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { CityAutocomplete, type CitySelection } from "@components/sales/CityAutocomplete";
+import { theme } from "@theme/theme";
+
+export type { CitySelection };
 
 interface LeadCityPickerProps {
   value?: string;
-  onChange: (cityName: string) => void;
+  state?: string;
+  country?: string;
+  onChange: (selection: CitySelection) => void;
   disabled?: boolean;
 }
 
 export const LeadCityPicker: React.FC<LeadCityPickerProps> = ({
   value,
+  state = "",
+  country = "",
   onChange,
   disabled = false
-}) => {
-  const { data: cities = [], isLoading } = useQuery({
-    queryKey: ["sales-cities"],
-    queryFn: listSalesCities
-  });
+}) => (
+  <CityAutocomplete
+    city={value ?? ""}
+    state={state}
+    country={country}
+    onChange={onChange}
+    disabled={disabled}
+    label="City"
+  />
+);
 
-  const options = useMemo(
-    () =>
-      cities.map(city => ({
-        id: city.name,
-        label: city.state ? `${city.name}, ${city.state}` : city.name
-      })),
-    [cities]
-  );
-
-  const selectedId = useMemo(() => {
-    const trimmed = value?.trim();
-    if (!trimmed) return null;
-    const match = options.find(opt => opt.id.toLowerCase() === trimmed.toLowerCase());
-    return match?.id ?? trimmed;
-  }, [options, value]);
-
+export function ReadonlyLocationFields({
+  state,
+  country
+}: {
+  state?: string;
+  country?: string;
+}) {
   return (
-    <FilterSelectField
-      label={isLoading ? "City (loading…)" : "City"}
-      options={options}
-      value={selectedId}
-      onChange={id => onChange(id ?? "")}
-      allLabel="Select city"
-      disabled={disabled || isLoading}
-    />
+    <View style={styles.readonlyRow}>
+      <View style={styles.readonlyCol}>
+        <Text style={styles.readonlyLabel}>State</Text>
+        <Text style={styles.readonlyValue}>{state?.trim() ? state : "—"}</Text>
+      </View>
+      <View style={styles.readonlyCol}>
+        <Text style={styles.readonlyLabel}>Country</Text>
+        <Text style={styles.readonlyValue}>{country?.trim() ? country : "—"}</Text>
+      </View>
+    </View>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  readonlyRow: {
+    flexDirection: "row",
+    gap: theme.spacing(3)
+  },
+  readonlyCol: {
+    flex: 1
+  },
+  readonlyLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing(1)
+  },
+  readonlyValue: {
+    fontSize: 14,
+    color: theme.colors.text,
+    paddingVertical: theme.spacing(2),
+    paddingHorizontal: theme.spacing(3),
+    borderRadius: 8,
+    backgroundColor: theme.colors.background,
+    overflow: "hidden"
+  }
+});

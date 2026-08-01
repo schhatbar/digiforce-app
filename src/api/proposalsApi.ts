@@ -27,6 +27,7 @@ export interface ProposalPackageLine {
   description?: string;
   terms?: string[];
   packagePrice: number;
+  billingFrequency?: string;
   estimatedDeliveryDays?: number | null;
   services: ProposalServiceLine[];
 }
@@ -38,6 +39,7 @@ export interface ProposalAddonLine {
   unitPrice: number;
   quantity: number;
   pricingUnit?: string;
+  billingFrequency?: string;
   included?: boolean;
 }
 
@@ -194,6 +196,8 @@ function mapPackageLine(raw: unknown): ProposalPackageLine {
     description: row.description != null ? String(row.description) : undefined,
     terms,
     packagePrice: Number(row.packagePrice ?? 0),
+    billingFrequency:
+      row.billingFrequency != null ? String(row.billingFrequency) : undefined,
     estimatedDeliveryDays:
       row.estimatedDeliveryDays != null ? Number(row.estimatedDeliveryDays) : null,
     services
@@ -212,6 +216,8 @@ function mapAddonLine(raw: unknown): ProposalAddonLine {
     unitPrice: Number(row.unitPrice ?? 0),
     quantity: Number(row.quantity ?? 1),
     pricingUnit: row.pricingUnit != null ? String(row.pricingUnit) : undefined,
+    billingFrequency:
+      row.billingFrequency != null ? String(row.billingFrequency) : undefined,
     included: row.included !== false
   };
 }

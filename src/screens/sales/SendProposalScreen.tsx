@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ionicons } from "@expo/vector-icons";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   formatProposalInr,
@@ -17,18 +18,36 @@ import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
+import { useAppToast } from "@hooks/useAppToast";
+import { useAuth } from "@hooks/useAuth";
+import { useNavigationBottomPadding } from "@hooks/useLayoutInsets";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
+import {
+  buildProposalEmailSubject,
+  describeProposalEmailDelivery,
+  PROPOSAL_PACKAGES_REQUIRED_MESSAGE,
+  proposalReadyToSend
+} from "@utils/proposalSend";
 import { theme } from "@theme/theme";
 import { PROPOSAL_WHATSAPP_SEND_ENABLED } from "@config/appConfig";
 
 type SendChannel = "email" | "whatsapp";
 
 export const SendProposalScreen: React.FC = () => {
-  const { proposalId } = useRoute<RouteProp<RootStackParamList, "SendProposal">>().params;
+  const {
+    proposalId,
+    leadId: routeLeadId,
+    leadContactName,
+    leadEmail,
+    leadPhone
+  } = useRoute<RouteProp<RootStackParamList, "SendProposal">>().params;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const { canSendProposal } = usePermissions();
+  const { user } = useAuth();
+  const toast = useAppToast();
+  const scrollBottomPadding = useNavigationBottomPadding({ extra: 96 });
 
   const [channel, setChannel] = useState<SendChannel>("email");
   const [recipientName, setRecipientName] = useState("");
@@ -47,12 +66,35 @@ export const SendProposalScreen: React.FC = () => {
     enabled: canSendProposal
   });
 
+  const salesPersonName = user?.name || user?.email || "";
+  const companyName = proposal?.clientSnapshot.company || "Client";
+  const canSend = proposalReadyToSend(proposal?.packageLines);
+  const isResend = proposal?.status != null && proposal.status !== "Draft";
+
   React.useEffect(() => {
     if (!proposal) return;
-    setRecipientName(proposal.clientSnapshot.contact || "");
-    setRecipientEmail(proposal.clientSnapshot.email || "");
-    setRecipientPhone(proposal.clientSnapshot.phone || "");
-  }, [proposal]);
+    setRecipientName(
+      proposal.clientSnapshot.contact?.trim() ||
+        leadContactName?.trim() ||
+        ""
+    );
+    setRecipientEmail(
+      proposal.clientSnapshot.email?.trim() || leadEmail?.trim() || ""
+    );
+    setRecipientPhone(
+      proposal.clientSnapshot.phone?.trim() || leadPhone?.trim() || ""
+    );
+  }, [proposal, leadContactName, leadEmail, leadPhone]);
+
+  const emailPreview = useMemo(
+    () =>
+      describeProposalEmailDelivery({
+        companyName,
+        salesPersonName,
+        proposalPublicBaseUrl: deliveryConfig?.proposalPublicBaseUrl
+      }),
+    [companyName, deliveryConfig?.proposalPublicBaseUrl, salesPersonName]
+  );
 
   const sendMutation = useMutationFeedback({
     mutationFn: () =>
@@ -67,16 +109,22 @@ export const SendProposalScreen: React.FC = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["sales", "proposal", proposalId] });
       void queryClient.invalidateQueries({ queryKey: ["sales-proposals"] });
-      if (proposal?.leadId) {
+      const leadId = routeLeadId || proposal?.leadId;
+      if (leadId) {
         void queryClient.invalidateQueries({
-          queryKey: ["sales", "proposals", proposal.leadId]
+          queryKey: ["sales", "proposals", leadId]
         });
+        void queryClient.invalidateQueries({ queryKey: ["sales-leads"] });
       }
       navigation.replace("ProposalDetail", { proposalId });
     }
   });
 
   const handleSend = () => {
+    if (!canSend) {
+      toast.error(PROPOSAL_PACKAGES_REQUIRED_MESSAGE);
+      return;
+    }
     if (channel === "email" && !recipientEmail.trim()) {
       Alert.alert("Validation", "Email address is required.");
       return;
@@ -85,7 +133,18 @@ export const SendProposalScreen: React.FC = () => {
       Alert.alert("Validation", "WhatsApp number is required (E.164 format, e.g. +919876543210).");
       return;
     }
-    sendMutation.mutate(undefined);
+
+    const subject = buildProposalEmailSubject(companyName, salesPersonName);
+    Alert.alert(
+      isResend ? "Resend proposal" : "Send proposal",
+      channel === "email"
+        ? `Send the same branded A4 proposal email as the portal?\n\nTo: ${recipientEmail.trim()}\nSubject: ${subject}`
+        : `Send proposal link on WhatsApp to ${recipientPhone.trim()}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: isResend ? "Resend" : "Send", onPress: () => sendMutation.mutate(undefined) }
+      ]
+    );
   };
 
   if (!canSendProposal) {
@@ -106,14 +165,29 @@ export const SendProposalScreen: React.FC = () => {
 
   return (
     <ScreenLayout variant="content">
-      <KeyboardAwareScrollView
-        contentContainerStyle={styles.content}
-      >
+      <KeyboardAwareScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}>
         <ScreenHeader
-          title="Send proposal"
-          subtitle={`${proposal.clientSnapshot.company || "Client"} · ${formatProposalInr(proposal.total)}`}
+          title={isResend ? "Resend proposal" : "Send proposal"}
+          subtitle={`${companyName} · ${formatProposalInr(proposal.total)}`}
           icon="send-outline"
         />
+
+        {!canSend ? (
+          <AppCard style={styles.warnCard}>
+            <Text style={styles.warnTitle}>Packages required</Text>
+            <Text style={styles.warnText}>{PROPOSAL_PACKAGES_REQUIRED_MESSAGE}</Text>
+            <AppButton
+              label="Edit proposal"
+              variant="outline"
+              onPress={() =>
+                navigation.navigate("CreateEditProposal", {
+                  proposalId,
+                  leadId: routeLeadId || proposal.leadId || undefined
+                })
+              }
+            />
+          </AppCard>
+        ) : null}
 
         <AppCard>
           <View style={styles.channelRow}>
@@ -170,10 +244,28 @@ export const SendProposalScreen: React.FC = () => {
           ) : null}
         </AppCard>
 
+        {channel === "email" ? (
+          <AppCard style={styles.emailCard}>
+            <View style={styles.emailCardHeader}>
+              <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
+              <Text style={styles.emailCardTitle}>Same email as portal</Text>
+            </View>
+            <Text style={styles.emailSubjectLabel}>Subject</Text>
+            <Text style={styles.emailSubject}>{emailPreview.subject}</Text>
+            <Text style={styles.emailBulletsTitle}>Client receives</Text>
+            {emailPreview.bullets.map(item => (
+              <View key={item} style={styles.bulletRow}>
+                <Text style={styles.bulletMark}>✔</Text>
+                <Text style={styles.bulletText}>{item}</Text>
+              </View>
+            ))}
+          </AppCard>
+        ) : null}
+
         <AppCard>
-          <Text style={styles.previewTitle}>Proposal summary</Text>
+          <Text style={styles.previewTitle}>Saved proposal snapshot</Text>
           <Text style={styles.previewLine}>
-            {proposal.packageLines.length} package
+            v{proposal.version} · {proposal.packageLines.length} package
             {proposal.packageLines.length === 1 ? "" : "s"}
             {(proposal.addonLines?.length ?? 0) > 0
               ? ` · ${proposal.addonLines.length} add-on${proposal.addonLines.length === 1 ? "" : "s"}`
@@ -188,7 +280,7 @@ export const SendProposalScreen: React.FC = () => {
           ) : null}
           {deliveryConfig?.proposalPublicBaseUrl ? (
             <Text style={styles.hint}>
-              Client link base: {deliveryConfig.proposalPublicBaseUrl}
+              Client links use {deliveryConfig.proposalPublicBaseUrl}
             </Text>
           ) : null}
           {proposal.packageLines.map((line, index) => (
@@ -197,19 +289,19 @@ export const SendProposalScreen: React.FC = () => {
               {line.tagline ? ` — ${line.tagline}` : ""}
             </Text>
           ))}
-          {(proposal.addonLines?.length ?? 0) > 0
-            ? proposal.addonLines.map((addon, index) => (
-                <Text key={`${addon.name}-${index}`} style={styles.previewItem}>
-                  + {addon.name}
-                </Text>
-              ))
-            : null}
         </AppCard>
 
         <AppButton
-          label={sendMutation.isPending ? "Sending..." : "Send proposal"}
+          label={
+            sendMutation.isPending
+              ? "Sending..."
+              : isResend
+                ? "Resend proposal"
+                : "Send proposal"
+          }
           onPress={handleSend}
           loading={sendMutation.isPending}
+          disabled={!canSend}
         />
       </KeyboardAwareScrollView>
     </ScreenLayout>
@@ -258,6 +350,21 @@ const styles = StyleSheet.create({
     padding: theme.spacing(3),
     gap: theme.spacing(3)
   },
+  warnCard: {
+    backgroundColor: "#fffbeb",
+    borderColor: "#fcd34d",
+    gap: theme.spacing(2)
+  },
+  warnTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#92400e"
+  },
+  warnText: {
+    fontSize: 14,
+    color: "#78350f",
+    lineHeight: 20
+  },
   channelRow: {
     flexDirection: "row",
     gap: 8,
@@ -299,6 +406,58 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.colors.textSecondary,
     marginTop: theme.spacing(1)
+  },
+  emailCard: {
+    backgroundColor: "#eef2ff",
+    borderColor: "#c7d2fe",
+    gap: theme.spacing(1.5)
+  },
+  emailCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4
+  },
+  emailCardTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: theme.colors.primaryDark
+  },
+  emailSubjectLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: theme.colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.4
+  },
+  emailSubject: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: theme.colors.text,
+    marginBottom: theme.spacing(1)
+  },
+  emailBulletsTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: theme.colors.textSecondary,
+    marginTop: theme.spacing(1)
+  },
+  bulletRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginTop: 6
+  },
+  bulletMark: {
+    fontSize: 11,
+    color: "#059669",
+    marginTop: 1
+  },
+  bulletText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: theme.colors.text
   },
   previewTitle: {
     fontSize: 14,

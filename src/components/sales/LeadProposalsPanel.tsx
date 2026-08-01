@@ -4,7 +4,6 @@ import { useNavigation } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
-  acceptProposal,
   canReopenProposal,
   formatProposalInr,
   listProposalsByLead,
@@ -23,11 +22,17 @@ import { theme } from "@theme/theme";
 interface LeadProposalsPanelProps {
   leadId: string;
   leadCompanyName?: string;
+  leadContactName?: string;
+  leadEmail?: string;
+  leadPhone?: string;
 }
 
 export const LeadProposalsPanel: React.FC<LeadProposalsPanelProps> = ({
   leadId,
-  leadCompanyName
+  leadCompanyName,
+  leadContactName,
+  leadEmail,
+  leadPhone
 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
@@ -36,7 +41,6 @@ export const LeadProposalsPanel: React.FC<LeadProposalsPanelProps> = ({
     canCreateProposal,
     canUpdateProposal,
     canSendProposal,
-    canAcceptProposal,
     canRejectProposal
   } = usePermissions();
 
@@ -51,12 +55,6 @@ export const LeadProposalsPanel: React.FC<LeadProposalsPanelProps> = ({
     void queryClient.invalidateQueries({ queryKey: ["sales-proposals"] });
     void queryClient.invalidateQueries({ queryKey: ["sales-leads"] });
   };
-
-  const acceptMutation = useMutationFeedback({
-    mutationFn: (id: string) => acceptProposal(id),
-    successMessage: "Proposal accepted",
-    onSuccess: invalidate
-  });
 
   const rejectMutation = useMutationFeedback({
     mutationFn: (id: string) => rejectProposal(id),
@@ -110,9 +108,7 @@ export const LeadProposalsPanel: React.FC<LeadProposalsPanelProps> = ({
           proposal={proposal}
           canUpdate={canUpdateProposal}
           canSend={canSendProposal}
-          canAccept={canAcceptProposal}
           canReject={canRejectProposal}
-          acceptPending={acceptMutation.isPending}
           rejectPending={rejectMutation.isPending}
           onOpen={() => navigation.navigate("ProposalDetail", { proposalId: proposal.id })}
           onEdit={() =>
@@ -121,16 +117,15 @@ export const LeadProposalsPanel: React.FC<LeadProposalsPanelProps> = ({
               leadId
             })
           }
-          onSend={() => navigation.navigate("SendProposal", { proposalId: proposal.id })}
-          onAccept={() => {
-            Alert.alert("Accept proposal", "Mark this proposal as accepted?", [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Accept",
-                onPress: () => acceptMutation.mutate(proposal.id)
-              }
-            ]);
-          }}
+          onSend={() =>
+            navigation.navigate("SendProposal", {
+              proposalId: proposal.id,
+              leadId,
+              leadContactName: leadContactName || undefined,
+              leadEmail: leadEmail || undefined,
+              leadPhone: leadPhone || undefined
+            })
+          }
           onReject={() => {
             Alert.alert("Reject proposal", "Mark this proposal as rejected?", [
               { text: "Cancel", style: "cancel" },
@@ -151,27 +146,21 @@ function ProposalRowCard({
   proposal,
   canUpdate,
   canSend,
-  canAccept,
   canReject,
-  acceptPending,
   rejectPending,
   onOpen,
   onEdit,
   onSend,
-  onAccept,
   onReject
 }: {
   proposal: ProposalRow;
   canUpdate: boolean;
   canSend: boolean;
-  canAccept: boolean;
   canReject: boolean;
-  acceptPending: boolean;
   rejectPending: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onSend: () => void;
-  onAccept: () => void;
   onReject: () => void;
 }) {
   const packageCount = proposal.packageLines.length;
@@ -195,24 +184,11 @@ function ProposalRowCard({
         tone: "primary"
       });
     }
-    if (canAccept && ["Sent", "Viewed"].includes(proposal.status)) {
-      items.push({ label: "Accept", onPress: onAccept, tone: "success" });
-    }
     if (canReject && ["Sent", "Viewed"].includes(proposal.status)) {
       items.push({ label: "Reject", onPress: onReject, tone: "danger" });
     }
     return items;
-  }, [
-    canAccept,
-    canReject,
-    canSend,
-    canUpdate,
-    onAccept,
-    onEdit,
-    onReject,
-    onSend,
-    proposal.status
-  ]);
+  }, [canReject, canSend, canUpdate, onEdit, onReject, onSend, proposal.status]);
 
   const metaParts = [
     packageCount > 0
@@ -236,7 +212,7 @@ function ProposalRowCard({
               <Pressable
                 key={action.label}
                 onPress={action.onPress}
-                disabled={acceptPending || rejectPending}
+                disabled={rejectPending}
               >
                 <Text
                   style={[

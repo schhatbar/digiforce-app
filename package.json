@@ -20,7 +20,7 @@
     "build:apk:staging:local": "python ../scripts/build_digiforce_app_apk.py --staging --local",
     "build:apk:staging:eas": "python ../scripts/build_digiforce_app_apk.py --staging --eas",
     "start:staging": "python ../scripts/run_digiforce_app_with_env.py staging expo start --offline --port 8082",
-    "prepare:android:windows": "python ../scripts/prepare_android_windows_build.py --clear-aapt2",
+    "prepare:android:windows": "python ../scripts/prepare_android_windows_build.py --clear-gradle-caches",
     "postinstall": "python ../scripts/ensure_digiforce_app_babel_deps.py && python ../scripts/ensure_digiforce_app_assets.py"
   },
   "dependencies": {
@@ -37,6 +37,7 @@
     "expo-build-properties": "~1.0.10",
     "expo-constants": "~18.0.13",
     "expo-device": "~8.0.10",
+    "expo-linear-gradient": "~15.0.8",
     "expo-location": "~18.0.7",
     "expo-notifications": "~0.32.17",
     "expo-secure-store": "~15.0.8",

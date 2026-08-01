@@ -156,15 +156,16 @@ const styles = StyleSheet.create({
     marginHorizontal: theme.spacing(3),
     marginTop: theme.spacing(2),
     paddingHorizontal: theme.spacing(3),
-    paddingVertical: theme.spacing(2),
+    paddingVertical: theme.spacing(2.5),
     backgroundColor: theme.colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.colors.border
+    borderRadius: theme.radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.border,
+    ...theme.shadow.card
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: theme.colors.text,
     paddingVertical: 0
   },

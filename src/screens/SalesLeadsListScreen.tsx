@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -7,7 +8,7 @@ import {
   TextInput,
   View
 } from "react-native";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { LeadListItem } from "@components/sales/LeadListItem";
 import { LeadStageCountsBar } from "@components/sales/LeadStageCountsBar";
@@ -21,7 +22,7 @@ import { ScreenFlatList } from "@components/ui/ScreenFlatList";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { getApiErrorMessage } from "@api/client";
-import { getBookingStatus, getLeadsKanban, getSalesUserPicker } from "@api/salesApi";
+import { getBookingStatus, getSalesUserPicker, listSalesLeads } from "@api/salesApi";
 import { listSalesCities } from "@api/citiesApi";
 import { AppButton } from "@components/ui/AppButton";
 import { getApiBaseUrl } from "@config/env";
@@ -29,10 +30,16 @@ import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { useRootStackNavigation } from "@hooks/useRootStackNavigation";
 import type { SalesLead, SpancoStage } from "@types/domain";
-import { SPANCO_STAGES } from "@config/salesSpanco";
-import { partitionLeadsByListTab, type LeadListTab } from "@utils/leadScheduleBucket";
-import { leadMatchesCityFilter } from "@utils/leadCityFilter";
+import { SPANCO_STAGES, STAGE_LABELS } from "@config/salesSpanco";
+import {
+  buildSupplementalDueByLeadId,
+  getEffectiveFollowUpAt,
+  type LeadListTab
+} from "@utils/leadScheduleBucket";
+import { normalizeBookingStatus } from "@utils/bookingStatusUtils";
 import { theme } from "@theme/theme";
+
+const PAGE_SIZE = 20;
 
 export const SalesLeadsListScreen: React.FC = () => {
   const rootNavigation = useRootStackNavigation();
@@ -65,7 +72,7 @@ export const SalesLeadsListScreen: React.FC = () => {
   const { data: bookingStatus } = useQuery({
     queryKey: ["sales-leads-booking-status"],
     queryFn: getBookingStatus,
-    enabled: canManageLeads
+    enabled: canViewLeads
   });
 
   const { data: cityOptions = [] } = useQuery({
@@ -78,22 +85,54 @@ export const SalesLeadsListScreen: React.FC = () => {
     rootNavigation.navigate("CreateLead");
   }, [rootNavigation]);
 
+  const listQueryKey = useMemo(
+    () =>
+      [
+        "sales-leads",
+        listTab,
+        debouncedQuery,
+        filters.leadType,
+        filters.assigneeId,
+        filters.stage,
+        filters.city
+      ] as const,
+    [
+      listTab,
+      debouncedQuery,
+      filters.leadType,
+      filters.assigneeId,
+      filters.stage,
+      filters.city
+    ]
+  );
+
   const {
     data,
     isLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
     refetch,
-    error
-  } = useQuery({
-    queryKey: ["sales-leads", debouncedQuery, filters.leadType, filters.assigneeId],
-    queryFn: () =>
-      getLeadsKanban({
-        query: debouncedQuery,
+    error,
+    isFetching
+  } = useInfiniteQuery({
+    queryKey: listQueryKey,
+    queryFn: ({ pageParam }) =>
+      listSalesLeads({
+        page: pageParam,
+        limit: PAGE_SIZE,
+        query: debouncedQuery || undefined,
         leadType: filters.leadType ?? undefined,
-        assignedUserId: filters.assigneeId ?? undefined
+        assignedUserId: filters.assigneeId ?? undefined,
+        stage: (filters.stage as SpancoStage | null) ?? undefined,
+        city: filters.city ?? undefined,
+        listTab
       }),
+    initialPageParam: 1,
+    getNextPageParam: lastPage =>
+      lastPage.pagination.hasMore ? lastPage.pagination.page + 1 : undefined,
     enabled: canViewLeads,
-    retry: 1,
-    placeholderData: keepPreviousData
+    retry: 1
   });
 
   const handleManualRefresh = useCallback(async () => {
@@ -105,27 +144,24 @@ export const SalesLeadsListScreen: React.FC = () => {
     }
   }, [refetch]);
 
-  const partitioned = useMemo(() => {
-    const all = data?.allLeads ?? [];
-    const filtered = all
-      .filter(lead => (filters.stage ? lead.stage === filters.stage : true))
-      .filter(lead => leadMatchesCityFilter(lead, filters.city));
-    return partitionLeadsByListTab(filtered);
-  }, [data?.allLeads, filters.stage, filters.city]);
+  const supplementalDueByLeadId = useMemo(
+    () => buildSupplementalDueByLeadId(bookingStatus),
+    [bookingStatus]
+  );
 
-  const leads = useMemo(() => {
-    if (listTab === "today") return partitioned.todayTab;
-    if (listTab === "overdue") return partitioned.overdueTab;
-    return partitioned.leadsTab;
-  }, [listTab, partitioned]);
+  const leads = useMemo(
+    () => data?.pages.flatMap(page => page.leads) ?? [],
+    [data?.pages]
+  );
 
+  const firstPage = data?.pages[0];
   const tabCounts = useMemo(
     () => ({
-      leads: partitioned.leadsTab.length,
-      today: partitioned.todayTab.length,
-      overdue: partitioned.overdueTab.length
+      leads: firstPage?.tabCounts.leads ?? 0,
+      today: firstPage?.tabCounts.today ?? 0,
+      overdue: firstPage?.tabCounts.overdue ?? 0
     }),
-    [partitioned]
+    [firstPage?.tabCounts]
   );
 
   const activeFilterCount = useMemo(() => {
@@ -137,20 +173,26 @@ export const SalesLeadsListScreen: React.FC = () => {
     return count;
   }, [filters.assigneeId, filters.leadType, filters.stage, filters.city]);
 
-  const openCount = data?.allLeads.length ?? 0;
+  const openCount = firstPage?.openCount ?? 0;
+
+  const bookingBannerItems = useMemo(() => {
+    if (!bookingStatus) return [];
+    return normalizeBookingStatus(bookingStatus, new Map()).actionableItems;
+  }, [bookingStatus]);
 
   const stageCounts = useMemo(() => {
-    const all = data?.allLeads ?? [];
-    const cityFiltered = all.filter(lead => leadMatchesCityFilter(lead, filters.city));
     const counts = Object.fromEntries(SPANCO_STAGES.map(stage => [stage, 0])) as Record<
       SpancoStage,
       number
     >;
-    cityFiltered.forEach(lead => {
-      counts[lead.stage] = (counts[lead.stage] ?? 0) + 1;
-    });
+    const fromApi = firstPage?.stageCounts;
+    if (fromApi) {
+      SPANCO_STAGES.forEach(stage => {
+        counts[stage] = fromApi[stage] ?? 0;
+      });
+    }
     return counts;
-  }, [data?.allLeads, filters.city]);
+  }, [firstPage?.stageCounts]);
 
   const handleStageFilter = useCallback((stage: SpancoStage | null) => {
     setFilters(prev => ({ ...prev, stage: stage ?? null }));
@@ -171,21 +213,39 @@ export const SalesLeadsListScreen: React.FC = () => {
     setListTab("leads");
   }, []);
 
+  const handleEndReached = useCallback(() => {
+    if (!hasNextPage || isFetchingNextPage || isFetching) return;
+    void fetchNextPage();
+  }, [fetchNextPage, hasNextPage, isFetching, isFetchingNextPage]);
+
   const renderItem = useCallback(
     ({ item }: { item: SalesLead }) => (
       <View style={styles.item}>
         <LeadListItem
           lead={item}
           listTab={listTab}
+          scheduleFollowUpAt={getEffectiveFollowUpAt(item, supplementalDueByLeadId)}
           onPress={() => goToDetail(item.id)}
           onCityPress={handleCityFilter}
         />
       </View>
     ),
-    [goToDetail, handleCityFilter, listTab]
+    [goToDetail, handleCityFilter, listTab, supplementalDueByLeadId]
   );
 
+  const listFooter = useMemo(() => {
+    if (!isFetchingNextPage) return null;
+    return (
+      <View style={styles.footerLoading}>
+        <ActivityIndicator color={theme.colors.primary} />
+      </View>
+    );
+  }, [isFetchingNextPage]);
+
   const listEmpty = useMemo(() => {
+    if (isLoading || (isFetching && leads.length === 0)) {
+      return <LoadingSpinner />;
+    }
     if (listTab === "today") {
       return (
         <EmptyState
@@ -212,7 +272,7 @@ export const SalesLeadsListScreen: React.FC = () => {
         }
       />
     );
-  }, [canManageLeads, listTab]);
+  }, [canManageLeads, isFetching, isLoading, leads.length, listTab]);
 
   if (!canViewLeads) {
     return (
@@ -254,108 +314,136 @@ export const SalesLeadsListScreen: React.FC = () => {
   return (
     <ScreenLayout>
       <View style={styles.container}>
-      <ScreenHeader
-        title="SPANCO Pipeline"
-        subtitle={`${openCount} open lead${openCount === 1 ? "" : "s"}`}
-        icon="trending-up-outline"
-      >
-        <LeadStageCountsBar
-          counts={stageCounts}
-          selectedStage={(filters.stage as SpancoStage | null) ?? null}
-          onStagePress={handleStageFilter}
-        />
-      </ScreenHeader>
-
-      <View style={styles.searchRow}>
-        <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
-        <TextInput
-          ref={searchInputRef}
-          style={styles.searchInput}
-          placeholder="Search company, contact, phone, city, assignee..."
-          placeholderTextColor={theme.colors.textSecondary}
-          value={query}
-          onChangeText={setQuery}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-          blurOnSubmit={false}
-        />
-        <Pressable
-          style={[styles.filterBtn, activeFilterCount > 0 && styles.filterBtnActive]}
-          onPress={() => setFiltersOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Open filters"
+        <ScreenHeader
+          title="SPANCO Pipeline"
+          subtitle={`${openCount} open lead${openCount === 1 ? "" : "s"}`}
+          icon="trending-up-outline"
         >
-          <Ionicons
-            name="options-outline"
-            size={20}
-            color={
-              activeFilterCount > 0 ? theme.colors.primaryDark : theme.colors.textSecondary
-            }
+          <LeadStageCountsBar
+            counts={stageCounts}
+            selectedStage={(filters.stage as SpancoStage | null) ?? null}
+            onStagePress={handleStageFilter}
           />
-          {activeFilterCount > 0 ? (
-            <View style={styles.filterBadge}>
-              <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+        </ScreenHeader>
+
+        <View style={styles.searchRow}>
+          <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
+          <TextInput
+            ref={searchInputRef}
+            style={styles.searchInput}
+            placeholder="Search company, contact, phone, city, assignee..."
+            placeholderTextColor={theme.colors.textSecondary}
+            value={query}
+            onChangeText={setQuery}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            blurOnSubmit={false}
+          />
+          <Pressable
+            style={[styles.filterBtn, activeFilterCount > 0 && styles.filterBtnActive]}
+            onPress={() => setFiltersOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Open filters"
+          >
+            <Ionicons
+              name="options-outline"
+              size={20}
+              color={
+                activeFilterCount > 0 ? theme.colors.primaryDark : theme.colors.textSecondary
+              }
+            />
+            {activeFilterCount > 0 ? (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+
+        {filters.stage ? (
+          <View style={styles.stageFilterBanner}>
+            <View style={styles.stageFilterBannerText}>
+              <Text style={styles.stageFilterBannerTitle}>
+                Filtering: {STAGE_LABELS[filters.stage]}
+              </Text>
+              <Text style={styles.stageFilterBannerCount}>
+                {stageCounts[filters.stage] ?? 0} lead
+                {(stageCounts[filters.stage] ?? 0) === 1 ? "" : "s"}
+              </Text>
             </View>
-          ) : null}
-        </Pressable>
-      </View>
+            <Pressable
+              onPress={() => handleStageFilter(null)}
+              style={({ pressed }) => [
+                styles.stageFilterClearBtn,
+                pressed && styles.stageFilterClearBtnPressed
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Clear stage filter"
+            >
+              <Text style={styles.stageFilterClearText}>Clear</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-      <LeadsFilterSheet
-        visible={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        values={filters}
-        onChange={setFilters}
-        assigneeOptions={assigneeOptions}
-        cityOptions={cityOptions}
-      />
-
-      {canManageLeads && bookingStatus ? (
-        <BookingBlockedBanner
-          status={bookingStatus}
-          onOpenLead={leadId => rootNavigation.navigate("LeadDetail", { leadId })}
+        <LeadsFilterSheet
+          visible={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          values={filters}
+          onChange={setFilters}
+          assigneeOptions={assigneeOptions}
+          cityOptions={cityOptions}
         />
-      ) : null}
 
-      <View style={styles.tabsWrap}>
-        <SegmentedTabs
-          activeId={listTab}
-          onChange={id => setListTab(id as LeadListTab)}
-          options={[
-            { id: "leads", label: "Leads", badge: tabCounts.leads },
-            { id: "today", label: "Today's", badge: tabCounts.today },
-            { id: "overdue", label: "Overdue", badge: tabCounts.overdue }
-          ]}
-        />
-      </View>
-
-      <ScreenFlatList
-        data={leads}
-        keyExtractor={item => item.id}
-        renderItem={renderItem}
-        hasFab={canManageLeads}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="none"
-        refreshControl={
-          <RefreshControl
-            refreshing={isManualRefresh}
-            onRefresh={() => void handleManualRefresh()}
-            tintColor={theme.colors.primary}
+        {canManageLeads && bookingBannerItems.length > 0 ? (
+          <BookingBlockedBanner
+            items={bookingBannerItems}
+            onOpenLead={leadId => rootNavigation.navigate("LeadDetail", { leadId })}
           />
-        }
-        ListEmptyComponent={listEmpty}
-      />
+        ) : null}
 
-      {canManageLeads ? (
-        <FloatingActionButton
-          label="New lead"
-          onPress={goToCreate}
-          icon="add"
-          iconOnly
-          bottom={fabBottom}
+        <View style={styles.tabsWrap}>
+          <SegmentedTabs
+            activeId={listTab}
+            onChange={id => setListTab(id as LeadListTab)}
+            options={[
+              { id: "leads", label: "Leads", badge: tabCounts.leads },
+              { id: "today", label: "Today's", badge: tabCounts.today },
+              { id: "overdue", label: "Overdue", badge: tabCounts.overdue }
+            ]}
+          />
+        </View>
+
+        <ScreenFlatList
+          data={leads}
+          keyExtractor={item => item.id}
+          renderItem={renderItem}
+          hasFab={canManageLeads}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="none"
+          onEndReached={handleEndReached}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={listFooter}
+          refreshControl={
+            <RefreshControl
+              refreshing={isManualRefresh}
+              onRefresh={() => void handleManualRefresh()}
+              tintColor={theme.colors.primary}
+            />
+          }
+          ListEmptyComponent={listEmpty}
         />
-      ) : null}
+
+        {canManageLeads ? (
+          <FloatingActionButton
+            label="New lead"
+            onPress={goToCreate}
+            icon="add"
+            iconOnly
+            bottom={fabBottom}
+          />
+        ) : null}
       </View>
     </ScreenLayout>
   );
@@ -418,6 +506,50 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#FFFFFF"
   },
+  stageFilterBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing(2),
+    marginHorizontal: theme.spacing(3),
+    marginTop: theme.spacing(2),
+    marginBottom: theme.spacing(1),
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2.5),
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryLight
+  },
+  stageFilterBannerText: {
+    flex: 1,
+    minWidth: 0
+  },
+  stageFilterBannerTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: theme.colors.primaryDark
+  },
+  stageFilterBannerCount: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: "600",
+    color: theme.colors.textSecondary
+  },
+  stageFilterClearBtn: {
+    borderRadius: 8,
+    paddingHorizontal: theme.spacing(2.5),
+    paddingVertical: theme.spacing(1.5),
+    backgroundColor: theme.colors.primary
+  },
+  stageFilterClearBtnPressed: {
+    opacity: 0.85
+  },
+  stageFilterClearText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#FFFFFF"
+  },
   list: {
     padding: theme.spacing(3),
     flexGrow: 1
@@ -428,6 +560,10 @@ const styles = StyleSheet.create({
   },
   item: {
     marginBottom: theme.spacing(2)
+  },
+  footerLoading: {
+    paddingVertical: theme.spacing(3),
+    alignItems: "center"
   },
   retryWrap: {
     paddingHorizontal: theme.spacing(5),

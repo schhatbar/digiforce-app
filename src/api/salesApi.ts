@@ -22,6 +22,29 @@ export interface LeadsListParams {
   ownerUserId?: string;
   assignedUserId?: string;
   leadType?: LeadType;
+  stage?: SpancoStage;
+  city?: string;
+  listTab?: "leads" | "today" | "overdue";
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginatedLeadsResponse {
+  leads: SalesLead[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasMore: boolean;
+  };
+  stageCounts: Record<SpancoStage, number>;
+  tabCounts: {
+    leads: number;
+    today: number;
+    overdue: number;
+  };
+  openCount: number;
 }
 
 export interface SalesPickerUser {
@@ -68,6 +91,84 @@ export async function getLeadsKanban(params?: LeadsListParams): Promise<KanbanDa
     response.data
   );
   return mapKanbanPayload(data);
+}
+
+export async function listSalesLeads(
+  params?: LeadsListParams
+): Promise<PaginatedLeadsResponse> {
+  const page = params?.page ?? 1;
+  const limit = params?.limit ?? 20;
+  const response = await apiClient.get("/sales/leads", {
+    params: {
+      page,
+      limit,
+      q: params?.query?.trim() || undefined,
+      ownerUserId: params?.ownerUserId || undefined,
+      assignedUserId: params?.assignedUserId || undefined,
+      leadType: params?.leadType || undefined,
+      stage: params?.stage || undefined,
+      city: params?.city?.trim() || undefined,
+      listTab: params?.listTab || "leads"
+    }
+  });
+  const data = unwrapApiData<{
+    leads?: unknown[];
+    pagination?: Partial<PaginatedLeadsResponse["pagination"]>;
+    stageCounts?: Record<string, number>;
+    tabCounts?: Partial<PaginatedLeadsResponse["tabCounts"]>;
+    openCount?: number;
+  }>(response.data);
+
+  const leads = (data.leads ?? [])
+    .map(row => mapKanbanLeadSafe(row))
+    .filter((lead): lead is SalesLead => lead != null);
+
+  const stageKeys: SpancoStage[] = [
+    "SUSPECT",
+    "PROSPECT",
+    "APPROACH",
+    "NEGOTIATION",
+    "CLOSURE",
+    "ORDER_WON",
+    "ORDER_LOST"
+  ];
+  const stageCounts = {} as Record<SpancoStage, number>;
+  stageKeys.forEach(stage => {
+    stageCounts[stage] = Number(data.stageCounts?.[stage] ?? 0);
+  });
+
+  const total = data.pagination?.total ?? leads.length;
+  const totalPages =
+    data.pagination?.totalPages ?? Math.max(Math.ceil(total / limit), 1);
+  const resolvedPage = data.pagination?.page ?? page;
+
+  return {
+    leads,
+    pagination: {
+      page: resolvedPage,
+      limit: data.pagination?.limit ?? limit,
+      total,
+      totalPages,
+      hasMore: data.pagination?.hasMore ?? resolvedPage < totalPages
+    },
+    stageCounts,
+    tabCounts: {
+      leads: data.tabCounts?.leads ?? total,
+      today: data.tabCounts?.today ?? 0,
+      overdue: data.tabCounts?.overdue ?? 0
+    },
+    openCount: data.openCount ?? total
+  };
+}
+
+export async function getSalesLeadById(leadId: string): Promise<SalesLead> {
+  const response = await apiClient.get(`/sales/leads/${leadId}`);
+  const data = unwrapApiData<{ lead?: unknown }>(response.data);
+  const mapped = mapKanbanLeadSafe(data.lead ?? response.data);
+  if (mapped == null) {
+    throw new Error("Lead not found");
+  }
+  return mapped;
 }
 
 export async function getBookingStatus(): Promise<LeadBookingStatus> {
@@ -156,6 +257,8 @@ export interface CreateLeadInput {
   phone: string;
   notes?: string;
   location?: string;
+  state?: string;
+  country?: string;
   productPitch?: string;
   callingFeedback?: string;
   companyWebsite?: string;

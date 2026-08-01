@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppDatePicker } from "@components/ui/AppDatePicker";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import { FormFieldStack } from "@components/ui/FormFieldStack";
-import { LeadCityPicker } from "@components/sales/LeadCityPicker";
+import { LeadCityPicker, ReadonlyLocationFields } from "@components/sales/LeadCityPicker";
 import { LeadServicePicker } from "@components/sales/LeadServicePicker";
 import { MEETING_MODES } from "@config/salesLeadMeetingModes";
 import { BRIEF_SUMMARY_MIN_LENGTH } from "@utils/leadActivityValidation";
@@ -28,6 +28,8 @@ export interface LeadActivityFieldsValue {
   followUpAt?: string | null;
   meetingMode?: MeetingMode | null;
   location?: string;
+  state?: string;
+  country?: string;
   briefSummary?: string;
   callingFeedback?: string;
   productPitch?: string;
@@ -90,8 +92,17 @@ export const LeadActivityFieldsForm: React.FC<LeadActivityFieldsFormProps> = ({
         </View>
         <LeadCityPicker
           value={value.location ?? ""}
-          onChange={city => onChange({ location: city })}
+          state={value.state ?? ""}
+          country={value.country ?? ""}
+          onChange={selection =>
+            onChange({
+              location: selection.city,
+              state: selection.state,
+              country: selection.country
+            })
+          }
         />
+        <ReadonlyLocationFields state={value.state} country={value.country} />
         <AppTextInput
           label={`Brief summary of discussion * (min ${BRIEF_SUMMARY_MIN_LENGTH} chars)`}
           value={value.briefSummary ?? ""}
@@ -141,8 +152,17 @@ export const LeadActivityFieldsForm: React.FC<LeadActivityFieldsFormProps> = ({
       />
       <LeadCityPicker
         value={value.location ?? ""}
-        onChange={city => onChange({ location: city })}
+        state={value.state ?? ""}
+        country={value.country ?? ""}
+        onChange={selection =>
+          onChange({
+            location: selection.city,
+            state: selection.state,
+            country: selection.country
+          })
+        }
       />
+      <ReadonlyLocationFields state={value.state} country={value.country} />
       <AppTextInput
         label="Calling feedback"
         value={value.callingFeedback ?? ""}

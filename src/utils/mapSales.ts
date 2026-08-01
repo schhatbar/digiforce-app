@@ -34,6 +34,8 @@ type RawLead = {
   stage?: string;
   status?: string;
   location?: string;
+  state?: string;
+  country?: string;
   productPitch?: string;
   callingFeedback?: string;
   meetingAt?: string | null;
@@ -122,6 +124,19 @@ function mapUserRefs(
     .filter((u): u is SalesUserRef => u != null);
 }
 
+function normalizeApiDate(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "number") {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  return null;
+}
+
 export function mapApiLead(raw: RawLead): SalesLead {
   const id = raw._id ?? raw.id;
   if (!id) {
@@ -141,11 +156,13 @@ export function mapApiLead(raw: RawLead): SalesLead {
     stage: normalizeStage(raw.stage),
     status: raw.status ?? "open",
     location: raw.location ?? "",
+    state: raw.state ?? "",
+    country: raw.country ?? "",
     productPitch: raw.productPitch ?? "",
     callingFeedback: raw.callingFeedback ?? "",
-    meetingAt: raw.meetingAt ?? null,
-    followUpAt: raw.followUpAt ?? null,
-    firstCallAt: raw.firstCallAt ?? null,
+    meetingAt: normalizeApiDate(raw.meetingAt),
+    followUpAt: normalizeApiDate(raw.followUpAt),
+    firstCallAt: normalizeApiDate(raw.firstCallAt),
     createdFromTimestamp: raw.createdFromTimestamp ?? null,
     companyWebsite: raw.companyWebsite ?? "",
     briefSummary: raw.briefSummary ?? "",

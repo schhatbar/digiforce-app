@@ -11,6 +11,26 @@ export interface TaskRow {
   assigneeNames?: string[];
 }
 
+export interface TaskAssigneeOption {
+  id: string;
+  name: string;
+  email?: string;
+}
+
+export interface TaskListVisibility {
+  scope?: string;
+  canViewAll?: boolean;
+  actorIsSuperAdmin?: boolean;
+  visibleAssignees: TaskAssigneeOption[];
+}
+
+export interface TaskListResult {
+  tasks: TaskRow[];
+  visibility: TaskListVisibility;
+}
+
+export type TaskListScope = "team" | "mine" | "all";
+
 export interface TimeLogRow {
   id: string;
   taskId?: string;
@@ -58,25 +78,51 @@ function mapTimeLogRow(row: unknown): TimeLogRow {
   };
 }
 
+function mapAssigneeOption(row: unknown): TaskAssigneeOption {
+  const r = row as Record<string, unknown>;
+  return {
+    id: String(r._id ?? r.id),
+    name: String(r.name ?? r.email ?? "User"),
+    email: r.email != null ? String(r.email) : undefined
+  };
+}
+
 export async function listTasks(params?: {
   status?: string;
   assignee?: string;
+  scope?: TaskListScope;
   priority?: string;
   dueDateFrom?: string;
   dueDateTo?: string;
-}): Promise<TaskRow[]> {
+}): Promise<TaskListResult> {
   const response = await apiClient.get("/tasks", { params });
-  const data = unwrapApiData<{ tasks?: unknown[] }>(response.data);
+  const data = unwrapApiData<{
+    tasks?: unknown[];
+    visibility?: {
+      scope?: string;
+      canViewAll?: boolean;
+      actorIsSuperAdmin?: boolean;
+      visibleAssignees?: unknown[];
+    };
+  }>(response.data);
   const tasks = (data.tasks ?? []).map(mapTaskRow);
   cacheTasks(tasks);
-  return tasks;
+  return {
+    tasks,
+    visibility: {
+      scope: data.visibility?.scope,
+      canViewAll: data.visibility?.canViewAll,
+      actorIsSuperAdmin: data.visibility?.actorIsSuperAdmin,
+      visibleAssignees: (data.visibility?.visibleAssignees ?? []).map(mapAssigneeOption)
+    }
+  };
 }
 
 export async function getTask(id: string): Promise<TaskRow | null> {
   const cached = taskListCache.get(id);
   if (cached) return cached;
 
-  const tasks = await listTasks();
+  const { tasks } = await listTasks();
   return tasks.find(task => task.id === id) ?? null;
 }
 

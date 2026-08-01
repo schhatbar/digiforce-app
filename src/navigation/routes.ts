@@ -1,6 +1,16 @@
+import type { NavigatorScreenParams } from "@react-navigation/native";
+
+export type MainTabParamList = {
+  HomeTab: undefined;
+  SalesTab: undefined;
+  WorkTab: undefined;
+  HrTab: undefined;
+  ProfileTab: undefined;
+};
+
 export type RootStackParamList = {
   Auth: undefined;
-  Main: undefined;
+  Main: NavigatorScreenParams<MainTabParamList> | undefined;
   PortalOverview: undefined;
   SalesLeadsList: { stage?: string; assignedUserId?: string } | undefined;
   LeadDetail: { leadId: string };
@@ -45,15 +55,13 @@ export type RootStackParamList = {
   ProposalsList: undefined;
   ProposalDetail: { proposalId: string };
   CreateEditProposal: { proposalId?: string; leadId?: string } | undefined;
-  SendProposal: { proposalId: string };
-};
-
-export type MainTabParamList = {
-  HomeTab: undefined;
-  SalesTab: undefined;
-  WorkTab: undefined;
-  HrTab: undefined;
-  ProfileTab: undefined;
+  SendProposal: {
+    proposalId: string;
+    leadId?: string;
+    leadContactName?: string;
+    leadEmail?: string;
+    leadPhone?: string;
+  };
 };
 
 export type MobileStackRoute = keyof RootStackParamList;

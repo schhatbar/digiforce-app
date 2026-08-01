@@ -118,6 +118,8 @@ export interface SalesLead {
   stage: SpancoStage;
   status: "open" | "converted" | string;
   location?: string;
+  state?: string;
+  country?: string;
   productPitch?: string;
   callingFeedback?: string;
   meetingAt?: string | null;

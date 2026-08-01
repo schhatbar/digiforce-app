@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { getSalesClientPicker } from "@api/salesApi";
 import { AppTextInput } from "@components/ui/AppTextInput";
+import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { theme } from "@theme/theme";
 
 export type ClientLinkMode = "none" | "link" | "create";
@@ -26,11 +27,26 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
   onCreateCompanyNameChange,
   embedded = false
 }) => {
-  const { data: clients = [] } = useQuery({
+  const [search, setSearch] = useState("");
+
+  const { data: clients = [], isLoading } = useQuery({
     queryKey: ["sales-client-picker"],
     queryFn: getSalesClientPicker,
     enabled: mode === "link"
   });
+
+  const filteredClients = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return clients
+      .filter(client => client.companyName.toLowerCase().includes(q))
+      .slice(0, 25);
+  }, [clients, search]);
+
+  const selectedClient = useMemo(
+    () => clients.find(client => client.id === linkedClientId) ?? null,
+    [clients, linkedClientId]
+  );
 
   return (
     <View style={[styles.wrap, embedded && styles.wrapEmbedded]}>
@@ -49,21 +65,51 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
         ))}
       </View>
       {mode === "link" ? (
-        <View style={styles.clientList}>
-          {clients.map(client => {
-            const selected = linkedClientId === client.id;
-            return (
-              <Pressable
-                key={client.id}
-                onPress={() => onLinkedClientChange(client.id)}
-                style={[styles.clientRow, selected && styles.clientRowSelected]}
-              >
-                <Text style={[styles.clientName, selected && styles.clientNameSelected]}>
-                  {client.companyName}
-                </Text>
+        <View style={styles.linkSection}>
+          <AppTextInput
+            label="Search clients"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Type company name…"
+            autoCapitalize="words"
+            autoCorrect={false}
+          />
+
+          {selectedClient ? (
+            <View style={styles.selectedChip}>
+              <Text style={styles.selectedTitle} numberOfLines={1}>
+                {selectedClient.companyName}
+              </Text>
+              <Pressable onPress={() => onLinkedClientChange(null)} hitSlop={8}>
+                <Text style={styles.clearText}>Clear</Text>
               </Pressable>
-            );
-          })}
+            </View>
+          ) : null}
+
+          {search.trim().length === 0 ? (
+            <Text style={styles.hint}>Start typing to search clients.</Text>
+          ) : isLoading ? (
+            <LoadingSpinner />
+          ) : filteredClients.length === 0 ? (
+            <Text style={styles.hint}>No clients match your search.</Text>
+          ) : (
+            <View style={styles.clientList}>
+              {filteredClients.map(client => {
+                const selected = linkedClientId === client.id;
+                return (
+                  <Pressable
+                    key={client.id}
+                    onPress={() => onLinkedClientChange(client.id)}
+                    style={[styles.clientRow, selected && styles.clientRowSelected]}
+                  >
+                    <Text style={[styles.clientName, selected && styles.clientNameSelected]}>
+                      {client.companyName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
         </View>
       ) : null}
       {mode === "create" ? (
@@ -117,15 +163,47 @@ const styles = StyleSheet.create({
   modeTextActive: {
     color: "#fff"
   },
-  clientList: {
+  linkSection: {
     gap: theme.spacing(2)
+  },
+  hint: {
+    fontSize: 13,
+    color: theme.colors.textSecondary
+  },
+  selectedChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing(2),
+    padding: theme.spacing(2),
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryLight
+  },
+  selectedTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
+    color: theme.colors.primaryDark
+  },
+  clearText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: theme.colors.primary
+  },
+  clientList: {
+    maxHeight: 200,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: "hidden"
   },
   clientRow: {
     paddingVertical: theme.spacing(2.5),
     paddingHorizontal: theme.spacing(3),
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
     backgroundColor: theme.colors.surface
   },
   clientRowSelected: {
