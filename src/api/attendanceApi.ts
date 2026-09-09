@@ -13,6 +13,7 @@ export interface AttendanceToday {
   clockOutAt?: string | null;
   workedMinutes?: number;
   breakMinutes?: number;
+  staleSessionsClosed?: number;
 }
 
 export interface AttendanceDayRow {
@@ -116,7 +117,9 @@ export async function getAttendanceToday(): Promise<AttendanceToday> {
     workedMinutes:
       typeof dayTotals.workedMinutes === "number" ? dayTotals.workedMinutes : undefined,
     breakMinutes:
-      typeof dayTotals.breakMinutes === "number" ? dayTotals.breakMinutes : undefined
+      typeof dayTotals.breakMinutes === "number" ? dayTotals.breakMinutes : undefined,
+    staleSessionsClosed:
+      typeof data.staleSessionsClosed === "number" ? data.staleSessionsClosed : 0
   };
 }
 
@@ -126,9 +129,9 @@ export async function getGeofenceSettings(): Promise<AttendanceGeofenceSettings>
   return {
     enabled: Boolean(data.enabled),
     officeName: String(data.officeName ?? "Office"),
-    latitude: typeof data.latitude === "number" ? data.latitude : null,
-    longitude: typeof data.longitude === "number" ? data.longitude : null,
-    radiusMeters: typeof data.radiusMeters === "number" ? data.radiusMeters : 100,
+    latitude: Number.isFinite(Number(data.latitude)) ? Number(data.latitude) : null,
+    longitude: Number.isFinite(Number(data.longitude)) ? Number(data.longitude) : null,
+    radiusMeters: Number.isFinite(Number(data.radiusMeters)) ? Number(data.radiusMeters) : 100,
     configured: Boolean(data.configured),
     branchId: data.branchId != null ? String(data.branchId) : null,
     source: data.source === "branch" ? "branch" : "config"
@@ -285,7 +288,7 @@ function buildPunchPayload(
     latitude: location.latitude,
     longitude: location.longitude,
     accuracy: location.accuracy,
-    locationCapturedAt: location.capturedAt
+    locationCapturedAt: new Date().toISOString()
   };
 }
 

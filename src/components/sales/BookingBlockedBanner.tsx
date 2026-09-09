@@ -3,17 +3,34 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@theme/theme";
 import type { BookingOverdueItem } from "@utils/bookingStatusUtils";
+import { calendarDayKey, DEFAULT_APP_TIMEZONE } from "@utils/calendarDay";
 
 interface BookingBlockedBannerProps {
   items: BookingOverdueItem[];
   onOpenLead?: (leadId: string) => void;
+  /**
+   * create — block new leads until overdue is cleared (default).
+   * clearHint — on lead detail: other leads are overdue, but THIS lead can still be cleared.
+   */
+  variant?: "create" | "clearHint";
 }
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(undefined, {
+  const key = calendarDayKey(iso, DEFAULT_APP_TIMEZONE);
+  if (key) {
+    const [y, m, d] = key.split("-").map(Number);
+    if (y && m && d) {
+      return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    }
+  }
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
     year: "numeric"
@@ -22,13 +39,19 @@ function formatDate(iso: string | null | undefined): string {
 
 export const BookingBlockedBanner: React.FC<BookingBlockedBannerProps> = ({
   items,
-  onOpenLead
+  onOpenLead,
+  variant = "create"
 }) => {
   const count = items.length;
   const title = useMemo(() => {
     if (count === 1) return "1 overdue follow-up needs attention";
     return `${count} overdue follow-ups need attention`;
   }, [count]);
+
+  const body =
+    variant === "clearHint"
+      ? "Open each overdue lead below and set Follow-up to today or later. Clearing an overdue lead is always allowed — other overdue dates do not block each other."
+      : "Open each overdue lead and set the follow-up to today or later before creating a new lead or booking on a lead that is already current.";
 
   if (count === 0) return null;
 
@@ -40,10 +63,7 @@ export const BookingBlockedBanner: React.FC<BookingBlockedBannerProps> = ({
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.body}>
-            Open the lead below and set the follow-up to today or later before booking a new
-            call or meeting.
-          </Text>
+          <Text style={styles.body}>{body}</Text>
         </View>
       </View>
 

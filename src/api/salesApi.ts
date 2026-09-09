@@ -195,7 +195,9 @@ export async function getBookingStatus(): Promise<LeadBookingStatus> {
           return {
             id: String(r.id ?? ""),
             leadId: r.leadId != null ? String(r.leadId) : null,
-            dueAt: r.dueAt != null ? String(r.dueAt) : null
+            dueAt: r.dueAt != null ? String(r.dueAt) : null,
+            companyName: r.companyName != null ? String(r.companyName) : null,
+            leadFollowUpAt: r.leadFollowUpAt != null ? String(r.leadFollowUpAt) : null
           };
         })
       : []
@@ -251,10 +253,10 @@ export interface AlternativePhoneInput {
 }
 
 export interface CreateLeadInput {
-  companyName: string;
+  companyName?: string;
   contactName?: string;
   email?: string;
-  phone: string;
+  phone?: string;
   notes?: string;
   location?: string;
   state?: string;
@@ -275,7 +277,8 @@ export interface CreateLeadInput {
   executiveUserId?: string;
   executiveName?: string;
   alternativePhones?: AlternativePhoneInput[];
-  linkedClientId?: string;
+  /** Link an existing client ledger. New clients are created at Order-Won. */
+  existingClientId?: string;
 }
 
 export type PatchLeadInput = Partial<CreateLeadInput>;
@@ -290,6 +293,8 @@ export interface LeadBookingOverdueFollowUp {
   id: string;
   leadId?: string | null;
   dueAt?: string | null;
+  companyName?: string | null;
+  leadFollowUpAt?: string | null;
 }
 
 export interface LeadBookingStatus {
@@ -316,6 +321,70 @@ export async function patchLead(leadId: string, body: PatchLeadInput): Promise<S
   const response = await apiClient.patch(`/sales/leads/${leadId}`, body);
   const data = unwrapApiData<{ lead: unknown }>(response.data);
   return mapApiLead(data.lead as Parameters<typeof mapApiLead>[0]);
+}
+
+export interface HistoryChange {
+  field?: string;
+  label?: string;
+  from?: unknown;
+  to?: unknown;
+}
+
+export interface HistoryProposalSnapshot {
+  proposalId?: string | null;
+  version?: number | null;
+  status?: string | null;
+  subtotal?: number;
+  discount?: number;
+  discountPercent?: number;
+  tax?: number;
+  total?: number;
+  includeGst?: boolean;
+  packageLines?: Array<{
+    label?: string;
+    quantity?: number;
+    unitPrice?: number;
+    lineTotal?: number;
+  }>;
+  addonLines?: Array<{
+    label?: string;
+    quantity?: number;
+    unitPrice?: number;
+    lineTotal?: number;
+  }>;
+  paymentMode?: string;
+  installmentCount?: number;
+  channel?: string | null;
+  recipient?: string | null;
+}
+
+export interface HistoryFeedItem {
+  id: string;
+  kind: string;
+  occurredAt?: string;
+  actor?: { id?: string; name?: string; email?: string } | null;
+  action?: string;
+  summary?: string;
+  changes?: HistoryChange[];
+  source?: string;
+  proposal?: HistoryProposalSnapshot | null;
+  followUp?: {
+    id?: string;
+    notes?: string;
+    completedAt?: string | null;
+  } | null;
+}
+
+export async function getLeadHistory(
+  leadId: string,
+  params?: { limit?: number; skip?: number }
+): Promise<{ items: HistoryFeedItem[]; total: number }> {
+  const response = await apiClient.get(`/sales/leads/${leadId}/history`, { params });
+  const data = unwrapApiData<{ items?: HistoryFeedItem[]; total?: number }>(response.data);
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    total: Number(data.total) || 0
+  };
 }
 
 export interface ConvertLeadInput {
@@ -383,4 +452,39 @@ export async function listSalesServicesPicker(): Promise<SalesServiceOption[]> {
       name: String(r.name ?? "")
     };
   }).filter(s => s.name.trim() !== "");
+}
+
+export interface PendingLeadOffer {
+  offerId: string;
+  leadId: string;
+  offeredAt?: string;
+  expiresAt: string;
+  remainingSeconds: number;
+  lead: {
+    id: string;
+    companyName: string;
+    contactName?: string;
+    phone?: string;
+    email?: string;
+    source?: string;
+    campaign?: string;
+  };
+}
+
+export async function getMyPendingLeadOffer(): Promise<PendingLeadOffer | null> {
+  const response = await apiClient.get("/sales/leads/my-pending-offer");
+  const data = unwrapApiData<{ offer: PendingLeadOffer | null }>(response.data);
+  return data.offer ?? null;
+}
+
+export async function acceptLeadOffer(offerId: string): Promise<void> {
+  await apiClient.post(`/sales/leads/offers/${offerId}/accept`);
+}
+
+export async function declineLeadOffer(offerId: string): Promise<void> {
+  await apiClient.post(`/sales/leads/offers/${offerId}/decline`);
+}
+
+export async function expireLeadOffer(offerId: string): Promise<void> {
+  await apiClient.post(`/sales/leads/offers/${offerId}/expire`);
 }

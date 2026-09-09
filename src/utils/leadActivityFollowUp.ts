@@ -1,8 +1,9 @@
-import { completeFollowUp, createFollowUp, patchLead } from "@api/salesApi";
+import { completeFollowUp, createFollowUp, listFollowUps, patchLead } from "@api/salesApi";
 import type { LeadActivityFieldsValue } from "@components/sales/LeadActivityFieldsForm";
 import { formatMeetingMode } from "@config/salesLeadMeetingModes";
 import { formatLeadDateTime } from "@config/salesSpanco";
 import type { FollowUpType, LeadType } from "@types/domain";
+import { isCalendarDateBeforeToday } from "@utils/calendarDay";
 
 function trimOrUndefined(value: string | null | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -75,6 +76,24 @@ function buildPatchLeadBody(draft: LeadActivityFieldsValue) {
   };
 }
 
+/** Close open past-due follow-up tasks so a reschedule actually clears the booking block. */
+async function completeOverdueOpenFollowUps(leadId: string): Promise<void> {
+  const existing = await listFollowUps(leadId);
+  const overdueOpen = existing.filter(
+    fu =>
+      (fu.completedAt == null || fu.completedAt === "") &&
+      fu.dueAt != null &&
+      isCalendarDateBeforeToday(fu.dueAt)
+  );
+
+  for (const fu of overdueOpen) {
+    await completeFollowUp(fu.id, {
+      outcome: "completed",
+      notes: "Auto-completed after follow-up date was rescheduled"
+    });
+  }
+}
+
 export interface SyncActivityFollowUpsInput {
   leadId: string;
   leadType: LeadType;
@@ -89,15 +108,40 @@ export async function saveActivityWithFollowUps({
   draft,
   canCreateFollowUp
 }: SyncActivityFollowUpsInput): Promise<void> {
-  await patchLead(leadId, buildPatchLeadBody(draft));
+  const followUpType = resolveFollowUpType(leadType, draft.meetingMode);
+  const activityNotes = buildActivityNotes(draft, leadType);
+  const activityDate = leadType === "meeting" ? draft.meetingAt : draft.firstCallAt;
+
+  // Schedule next follow-up FIRST while the lead may still be overdue so the backend
+  // booking-guard skip (clearing overdue) applies. Patching followUpAt first would
+  // clear overdue and then deadlock against other overdue leads.
+  if (canCreateFollowUp && draft.followUpAt) {
+    await createFollowUp({
+      leadId,
+      type: followUpType,
+      dueAt: draft.followUpAt,
+      notes: "Next follow-up scheduled from activity"
+    });
+  }
+
+  const patchBody = buildPatchLeadBody(draft);
+  // followUpAt already synced by createFollowUp when scheduled above
+  if (canCreateFollowUp && draft.followUpAt) {
+    delete (patchBody as { followUpAt?: string | null }).followUpAt;
+  }
+  await patchLead(leadId, patchBody);
+
+  if (draft.followUpAt && !isCalendarDateBeforeToday(draft.followUpAt)) {
+    try {
+      await completeOverdueOpenFollowUps(leadId);
+    } catch {
+      /* backend clearOverdueOpenFollowUpsForLead is the source of truth when available */
+    }
+  }
 
   if (!canCreateFollowUp) {
     return;
   }
-
-  const followUpType = resolveFollowUpType(leadType, draft.meetingMode);
-  const activityNotes = buildActivityNotes(draft, leadType);
-  const activityDate = leadType === "meeting" ? draft.meetingAt : draft.firstCallAt;
 
   if (activityDate) {
     const created = await createFollowUp({
@@ -109,15 +153,6 @@ export async function saveActivityWithFollowUps({
     await completeFollowUp(created.id, {
       outcome: "completed",
       notes: activityNotes || undefined
-    });
-  }
-
-  if (draft.followUpAt) {
-    await createFollowUp({
-      leadId,
-      type: followUpType,
-      dueAt: draft.followUpAt,
-      notes: "Next follow-up scheduled from activity"
     });
   }
 }

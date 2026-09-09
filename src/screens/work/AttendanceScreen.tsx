@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
-import { RefreshControl, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,6 +15,7 @@ import {
   isoToday,
   listMyAttendance,
   startBreak,
+  type AttendanceGeofenceSettings,
   type GeofenceCheckResult
 } from "@api/attendanceApi";
 import { AppButton } from "@components/ui/AppButton";
@@ -25,7 +26,11 @@ import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
-import { getAttendanceClockInLocation } from "@hooks/useAttendanceLocation";
+import {
+  ensureAttendanceLocationPermission,
+  getAttendanceClockInLocation,
+  openAttendanceLocationSettings
+} from "@hooks/useAttendanceLocation";
 import { useAppToast } from "@hooks/useAppToast";
 import { theme } from "@theme/theme";
 
@@ -49,7 +54,12 @@ export const AttendanceScreen: React.FC = () => {
     queryFn: getAttendanceToday
   });
 
-  const { data: geofence } = useQuery({
+  const {
+    data: geofence,
+    isLoading: geofenceLoading,
+    isError: geofenceError,
+    refetch: refetchGeofence
+  } = useQuery({
     queryKey: ["attendance-geofence"],
     queryFn: getGeofenceSettings
   });
@@ -100,6 +110,7 @@ export const AttendanceScreen: React.FC = () => {
   const onBreak = today?.onBreak === true;
   const isWorking = isClockedIn && !onBreak;
   const geofenceEnabled = geofence?.enabled === true;
+  const settingsNotReady = geofence == null && (geofenceLoading || geofenceError);
   const actionPending =
     inMutation.isPending ||
     outMutation.isPending ||
@@ -108,14 +119,40 @@ export const AttendanceScreen: React.FC = () => {
     locating ||
     checkingLocation;
 
+  const staleToastShown = useRef(false);
+  useEffect(() => {
+    const n = Number(today?.staleSessionsClosed) || 0;
+    if (n <= 0 || staleToastShown.current) return;
+    staleToastShown.current = true;
+    toast.success(
+      n === 1
+        ? "Closed 1 forgotten open attendance session from a previous day."
+        : `Closed ${n} forgotten open attendance sessions from previous days.`
+    );
+  }, [today?.staleSessionsClosed, toast]);
+
+  /** Never treat missing settings as geofence-off — refetch first so GPS is not skipped. */
+  const ensureGeofenceSettings = useCallback(async (): Promise<AttendanceGeofenceSettings | null> => {
+    if (geofence != null) return geofence;
+    try {
+      const result = await queryClient.fetchQuery({
+        queryKey: ["attendance-geofence"],
+        queryFn: getGeofenceSettings
+      });
+      return result ?? null;
+    } catch {
+      return null;
+    }
+  }, [geofence, queryClient]);
+
   const runLocationCheck = useCallback(async () => {
-    if (!geofenceEnabled || geofence?.configured === false) {
-      setGeofencePreview(null);
+    const settings = (await ensureGeofenceSettings()) ?? geofence;
+    if (settings == null) {
+      setLocationError("Could not load office location settings. Pull to refresh and try again.");
       return;
     }
-
-    if (geofence == null) {
-      setLocationError("Office settings are still loading. Pull to refresh and try again.");
+    if (settings.enabled !== true || settings.configured === false) {
+      setGeofencePreview(null);
       return;
     }
 
@@ -137,7 +174,7 @@ export const AttendanceScreen: React.FC = () => {
           longitude: location.longitude,
           accuracy: location.accuracy
         },
-        geofence
+        settings
       );
       setGeofencePreview(result);
     } catch (err) {
@@ -146,121 +183,173 @@ export const AttendanceScreen: React.FC = () => {
         err instanceof Error && err.message ? err.message : "Could not check distance to office."
       );
     }
-  }, [geofence, geofence?.configured, geofenceEnabled]);
+  }, [ensureGeofenceSettings, geofence]);
 
   useFocusEffect(
     useCallback(() => {
-      if (geofenceEnabled && geofence?.configured !== false) {
-        void runLocationCheck();
-      }
+      let cancelled = false;
+
+      const prep = async () => {
+        // Request Once: OS keeps "While using the app" until the user revokes it.
+        if (geofenceEnabled) {
+          const permission = await ensureAttendanceLocationPermission();
+          if (cancelled) return;
+          if (!permission.granted && permission.message) {
+            setLocationError(permission.message);
+            if (permission.canAskAgain === false) {
+              Alert.alert("Location required", permission.message, [
+                { text: "Not now", style: "cancel" },
+                {
+                  text: "Open Settings",
+                  onPress: () => {
+                    void openAttendanceLocationSettings();
+                  }
+                }
+              ]);
+            }
+          }
+        }
+        if (geofenceEnabled && geofence?.configured !== false) {
+          void runLocationCheck();
+        }
+      };
+
+      void prep();
+      return () => {
+        cancelled = true;
+      };
     }, [geofence?.configured, geofenceEnabled, isClockedIn, onBreak, runLocationCheck])
   );
 
-  const resolvePunchLocation = useCallback(async (): Promise<PunchLocation | null> => {
-    setLocationError(null);
+  const resolvePunchLocation = useCallback(
+    async (settings: AttendanceGeofenceSettings): Promise<PunchLocation | null> => {
+      setLocationError(null);
 
-    if (!geofenceEnabled) {
-      return null;
-    }
-
-    if (officeNotConfiguredMessage(geofence)) {
-      const message = officeNotConfiguredMessage(geofence)!;
-      setLocationError(message);
-      toast.error(message);
-      return null;
-    }
-
-    setLocating(true);
-    try {
-      const location = await getAttendanceClockInLocation();
-      if (!location.ok) {
-        setLocationError(location.message);
-        toast.error(location.message);
-        return null;
-      }
-
-      const check = await checkGeofenceDistance(
-        {
-          latitude: location.latitude,
-          longitude: location.longitude,
-          accuracy: location.accuracy
-        },
-        geofence
-      );
-      setGeofencePreview(check);
-
-      if (!check.allowed) {
-        const dist = check.distanceMeters ?? 0;
-        const name = check.officeName || geofence?.officeName || "the office";
-        const radius = check.radiusMeters ?? geofence?.radiusMeters ?? 100;
-        const accuracyNote =
-          check.accuracy != null && check.accuracy > 0
-            ? ` (GPS accuracy ±${Math.round(check.accuracy)}m)`
-            : "";
-        const message = `You must be within ${radius}m of ${name}. You are approximately ${Math.round(dist)}m away${accuracyNote}.`;
+      if (officeNotConfiguredMessage(settings, true)) {
+        const message = officeNotConfiguredMessage(settings, true)!;
         setLocationError(message);
         toast.error(message);
         return null;
       }
 
-      return {
-        latitude: location.latitude,
-        longitude: location.longitude,
-        accuracy: location.accuracy,
-        capturedAt: location.capturedAt
-      };
-    } catch (err) {
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : "Could not verify your distance to the office.";
-      setLocationError(message);
-      toast.error(message);
-      return null;
-    } finally {
-      setLocating(false);
-    }
-  }, [geofence, geofenceEnabled, toast]);
+      setLocating(true);
+      try {
+        const location = await getAttendanceClockInLocation();
+      if (!location.ok) {
+        setLocationError(location.message);
+        toast.error(location.message);
+        if (location.code === "denied" && location.canAskAgain === false) {
+          Alert.alert("Location required", location.message, [
+            { text: "Not now", style: "cancel" },
+            {
+              text: "Open Settings",
+              onPress: () => {
+                void openAttendanceLocationSettings();
+              }
+            }
+          ]);
+        }
+        return null;
+      }
+
+        const check = await checkGeofenceDistance(
+          {
+            latitude: location.latitude,
+            longitude: location.longitude,
+            accuracy: location.accuracy
+          },
+          settings
+        );
+        setGeofencePreview(check);
+
+        if (!check.allowed) {
+          const dist = check.distanceMeters ?? 0;
+          const name = check.officeName || settings.officeName || "the office";
+          const radius = check.radiusMeters ?? settings.radiusMeters ?? 100;
+          const accuracyNote =
+            check.accuracy != null && check.accuracy > 0
+              ? ` (GPS accuracy ±${Math.round(check.accuracy)}m)`
+              : "";
+          const message = `You must be within ${radius}m of ${name}. You are approximately ${Math.round(dist)}m away${accuracyNote}.`;
+          setLocationError(message);
+          toast.error(message);
+          return null;
+        }
+
+        return {
+          latitude: location.latitude,
+          longitude: location.longitude,
+          accuracy: location.accuracy,
+          capturedAt: location.capturedAt
+        };
+      } catch (err) {
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not verify your distance to the office.";
+        setLocationError(message);
+        toast.error(message);
+        return null;
+      } finally {
+        setLocating(false);
+      }
+    },
+    [toast]
+  );
+
+  const runGeofencedPunch = useCallback(
+    async (
+      mutate: (payload: ReturnType<typeof buildClockInPayload>) => void,
+      buildPayload: (
+        dateBucket: string,
+        location?: PunchLocation
+      ) => ReturnType<typeof buildClockInPayload>
+    ) => {
+      setLocationError(null);
+      setLocating(true);
+      let settings: AttendanceGeofenceSettings | null = null;
+      try {
+        settings = await ensureGeofenceSettings();
+      } finally {
+        setLocating(false);
+      }
+
+      if (settings == null) {
+        const message =
+          "Could not load office location settings. Pull to refresh and try again.";
+        setLocationError(message);
+        toast.error(message);
+        void refetchGeofence();
+        return;
+      }
+
+      if (settings.enabled === true) {
+        const location = await resolvePunchLocation(settings);
+        if (!location) return;
+        mutate(buildPayload(dateBucket, location));
+        return;
+      }
+
+      mutate(buildPayload(dateBucket));
+    },
+    [dateBucket, ensureGeofenceSettings, refetchGeofence, resolvePunchLocation, toast]
+  );
 
   const handleClockIn = useCallback(async () => {
-    if (geofenceEnabled) {
-      const location = await resolvePunchLocation();
-      if (!location) return;
-      inMutation.mutate(buildClockInPayload(dateBucket, location));
-      return;
-    }
-    inMutation.mutate(buildClockInPayload(dateBucket));
-  }, [dateBucket, geofenceEnabled, inMutation, resolvePunchLocation]);
+    await runGeofencedPunch(payload => inMutation.mutate(payload), buildClockInPayload);
+  }, [inMutation, runGeofencedPunch]);
 
   const handleClockOut = useCallback(async () => {
-    if (geofenceEnabled) {
-      const location = await resolvePunchLocation();
-      if (!location) return;
-      outMutation.mutate(buildClockOutPayload(dateBucket, location));
-      return;
-    }
-    outMutation.mutate(buildClockOutPayload(dateBucket));
-  }, [dateBucket, geofenceEnabled, outMutation, resolvePunchLocation]);
+    await runGeofencedPunch(payload => outMutation.mutate(payload), buildClockOutPayload);
+  }, [outMutation, runGeofencedPunch]);
 
   const handleStartBreak = useCallback(async () => {
-    if (geofenceEnabled) {
-      const location = await resolvePunchLocation();
-      if (!location) return;
-      startBreakMutation.mutate(buildBreakPayload(dateBucket, location));
-      return;
-    }
-    startBreakMutation.mutate(buildBreakPayload(dateBucket));
-  }, [dateBucket, geofenceEnabled, resolvePunchLocation, startBreakMutation]);
+    await runGeofencedPunch(payload => startBreakMutation.mutate(payload), buildBreakPayload);
+  }, [runGeofencedPunch, startBreakMutation]);
 
   const handleEndBreak = useCallback(async () => {
-    if (geofenceEnabled) {
-      const location = await resolvePunchLocation();
-      if (!location) return;
-      endBreakMutation.mutate(buildBreakPayload(dateBucket, location));
-      return;
-    }
-    endBreakMutation.mutate(buildBreakPayload(dateBucket));
-  }, [dateBucket, endBreakMutation, geofenceEnabled, resolvePunchLocation]);
+    await runGeofencedPunch(payload => endBreakMutation.mutate(payload), buildBreakPayload);
+  }, [endBreakMutation, runGeofencedPunch]);
 
   const handleRefresh = useCallback(() => {
     void refetch();
@@ -348,6 +437,16 @@ export const AttendanceScreen: React.FC = () => {
           </View>
         ) : null}
 
+        {settingsNotReady || geofenceError ? (
+          <View style={styles.warnBox}>
+            <Text style={styles.warnText}>
+              {geofenceError
+                ? "Could not load office location settings. Pull to refresh before clocking in or out."
+                : "Loading office location settings…"}
+            </Text>
+          </View>
+        ) : null}
+
         {geofenceEnabled && geofence?.configured !== false && geofencePreview && distanceMessage ? (
           <View style={[styles.distanceBox, previewAllowed ? styles.distanceOk : styles.distanceBad]}>
             <Text style={[styles.distanceText, previewAllowed ? styles.distanceTextOk : styles.distanceTextBad]}>
@@ -378,34 +477,39 @@ export const AttendanceScreen: React.FC = () => {
             <AppButton
               label={locating ? "Getting location…" : "Clock in"}
               onPress={() => void handleClockIn()}
-              loading={inMutation.isPending || locating}
+              loading={inMutation.isPending || locating || geofenceLoading}
               disabled={
                 locating ||
                 checkingLocation ||
+                geofenceLoading ||
                 inMutation.isPending ||
                 Boolean(officeNotConfigured)
               }
             />
-          ) : onBreak ? (
-            <AppButton
-              label={locating ? "Getting location…" : "End break"}
-              onPress={() => void handleEndBreak()}
-              loading={endBreakMutation.isPending || locating}
-              disabled={actionPending || Boolean(officeNotConfigured)}
-            />
           ) : (
             <>
-              <AppButton
-                label={locating ? "Getting location…" : "Start break"}
-                onPress={() => void handleStartBreak()}
-                loading={startBreakMutation.isPending || locating}
-                disabled={!isWorking || actionPending || Boolean(officeNotConfigured)}
-              />
+              {onBreak ? (
+                <AppButton
+                  label={locating ? "Getting location…" : "End break"}
+                  onPress={() => void handleEndBreak()}
+                  loading={endBreakMutation.isPending || locating || geofenceLoading}
+                  disabled={actionPending || geofenceLoading || Boolean(officeNotConfigured)}
+                />
+              ) : (
+                <AppButton
+                  label={locating ? "Getting location…" : "Start break"}
+                  onPress={() => void handleStartBreak()}
+                  loading={startBreakMutation.isPending || locating || geofenceLoading}
+                  disabled={
+                    !isWorking || actionPending || geofenceLoading || Boolean(officeNotConfigured)
+                  }
+                />
+              )}
               <AppButton
                 label={locating ? "Getting location…" : "Clock out"}
                 onPress={() => void handleClockOut()}
-                loading={outMutation.isPending || locating}
-                disabled={!isWorking || actionPending || Boolean(officeNotConfigured)}
+                loading={outMutation.isPending || locating || geofenceLoading}
+                disabled={actionPending || geofenceLoading || Boolean(officeNotConfigured)}
               />
             </>
           )}

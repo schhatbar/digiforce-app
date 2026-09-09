@@ -97,13 +97,13 @@ export const THEME_PRESETS: ThemePreset[] = [
     label: "Emerald",
     description: "DigiForce green on white",
     colors: accentPalette(
-      "#059669",
-      "#047857",
+      "#00c953",
+      "#006922",
       "#D1FAE5",
       "#ECFDF5",
       "#D1FAE5",
       "#EEF6F3",
-      "#047857"
+      "#006922"
     )
   },
   {

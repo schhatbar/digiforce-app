@@ -5,167 +5,106 @@ import { AppButton } from "@components/ui/AppButton";
 import { AppDatePicker } from "@components/ui/AppDatePicker";
 import { AppTextInput } from "@components/ui/AppTextInput";
 import { AppCard } from "@components/ui/AppCard";
-import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
-import { LeadStagePicker } from "@components/sales/LeadStagePicker";
-import { StageBadge } from "@components/sales/StageBadge";
-import { DEFAULT_LEAD_TYPE, LEAD_TYPES } from "@config/salesLeadTypes";
-import { FOLLOW_UP_TYPES } from "@config/salesSpanco";
-import { getAllowedTargetStages } from "@utils/salesPipelineStage";
+import { FOLLOW_UP_TYPES, followUpUpdateLabel } from "@config/salesSpanco";
 import { theme } from "@theme/theme";
-import type { FollowUpType, LeadType, SpancoStage } from "@types/domain";
+import type { FollowUpType } from "@types/domain";
+import {
+  FOLLOW_UP_NOTES_MIN_LENGTH,
+  getFollowUpNotesError
+} from "@utils/leadActivityValidation";
+import { useAppToast } from "@hooks/useAppToast";
 
-type DuePreset = "today" | "tomorrow" | "3days" | "week" | "custom";
-
-const DUE_PRESETS: { id: DuePreset; label: string; days: number }[] = [
-  { id: "today", label: "Today", days: 0 },
-  { id: "tomorrow", label: "Tomorrow", days: 1 },
-  { id: "3days", label: "In 3 days", days: 3 },
-  { id: "week", label: "In 1 week", days: 7 }
-];
-
-function addDays(base: Date, days: number): Date {
-  const d = new Date(base);
-  d.setDate(d.getDate() + days);
-  d.setHours(10, 0, 0, 0);
-  return d;
-}
-
-function toIsoFromPreset(preset: DuePreset, customDate: Date | null): string {
-  if (preset === "custom" && customDate != null) {
-    const parsed = new Date(customDate);
-    parsed.setHours(10, 0, 0, 0);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toISOString();
-    }
-  }
-  const match = DUE_PRESETS.find(p => p.id === preset);
-  const days = match?.days ?? 0;
-  return addDays(new Date(), days).toISOString();
+function nowDate(): Date {
+  return new Date();
 }
 
 export interface FollowUpFormSubmit {
   type: FollowUpType;
-  leadType: LeadType;
-  stage: SpancoStage;
-  notes?: string;
+  notes: string;
   dueAt: string;
-  completeImmediately: boolean;
 }
 
 interface FollowUpFormProps {
   onSubmit: (payload: FollowUpFormSubmit) => Promise<void>;
   isSubmitting?: boolean;
-  leadType: LeadType;
-  stage: SpancoStage;
-  canEditLeadType?: boolean;
-  canEditStage?: boolean;
+  /** When true, show that scheduling today+ clears this overdue lead even if others remain. */
+  clearingOverdue?: boolean;
 }
 
+/**
+ * Schedule follow-up — matches web LeadFollowUpForm:
+ * Type, Follow up date (now), typed update (min 200), Add to Activity.
+ */
 export const FollowUpForm: React.FC<FollowUpFormProps> = ({
   onSubmit,
   isSubmitting = false,
-  leadType: leadTypeProp,
-  stage: stageProp,
-  canEditLeadType = false,
-  canEditStage = false
+  clearingOverdue = false
 }) => {
+  const toast = useAppToast();
   const [followUpType, setFollowUpType] = useState<FollowUpType>("call");
-  const [leadType, setLeadType] = useState<LeadType>(leadTypeProp ?? DEFAULT_LEAD_TYPE);
-  const [stage, setStage] = useState<SpancoStage>(stageProp);
   const [notes, setNotes] = useState("");
-  const [duePreset, setDuePreset] = useState<DuePreset>("today");
-  const [customDate, setCustomDate] = useState<Date | null>(null);
+  const [dueAt, setDueAt] = useState<Date>(() => nowDate());
+  const [dueError, setDueError] = useState<string | null>(null);
+  const [notesError, setNotesError] = useState<string | null>(null);
   const [successCount, setSuccessCount] = useState(0);
-  const allowedStageOptions = useMemo(() => getAllowedTargetStages(stageProp), [stageProp]);
 
-  React.useEffect(() => {
-    setLeadType(leadTypeProp ?? DEFAULT_LEAD_TYPE);
-  }, [leadTypeProp]);
-
-  React.useEffect(() => {
-    setStage(stageProp);
-  }, [stageProp]);
-
-  const duePreview = useMemo(
-    () => new Date(toIsoFromPreset(duePreset, customDate)).toLocaleString(),
-    [duePreset, customDate]
+  const noteLen = notes.trim().length;
+  const liveNotesError = useMemo(
+    () => notesError || getFollowUpNotesError(notes, { required: false }),
+    [notes, notesError]
   );
+  const updateLabel = followUpUpdateLabel(followUpType);
 
   const resetForm = () => {
     setNotes("");
-    setDuePreset("today");
-    setCustomDate(null);
-    setLeadType(leadTypeProp ?? DEFAULT_LEAD_TYPE);
-    setStage(stageProp);
+    setDueAt(nowDate());
+    setFollowUpType("call");
+    setNotesError(null);
+    setDueError(null);
   };
 
-  const handleSubmit = async (completeImmediately: boolean) => {
-    await onSubmit({
-      type: followUpType,
-      leadType,
-      stage,
-      notes: notes.trim() || undefined,
-      dueAt: toIsoFromPreset(duePreset, customDate),
-      completeImmediately
-    });
-    setSuccessCount(c => c + 1);
-    resetForm();
+  const handleSubmit = async () => {
+    const nextErrors: { due?: string; notes?: string } = {};
+    if (!dueAt || Number.isNaN(dueAt.getTime())) {
+      nextErrors.due = "Follow up date is required.";
+    }
+    const notesErr = getFollowUpNotesError(notes, { required: true });
+    if (notesErr) nextErrors.notes = notesErr;
+
+    setDueError(nextErrors.due ?? null);
+    setNotesError(nextErrors.notes ?? null);
+    const first = nextErrors.due || nextErrors.notes;
+    if (first) {
+      toast.error(first);
+      return;
+    }
+
+    try {
+      await onSubmit({
+        type: followUpType,
+        notes: notes.trim(),
+        dueAt: dueAt.toISOString()
+      });
+      setSuccessCount(c => c + 1);
+      resetForm();
+    } catch {
+      /* Parent mutation surfaces errors via toast */
+    }
   };
 
   return (
     <AppCard style={styles.card}>
       <View style={styles.titleRow}>
-        <Ionicons name="chatbubbles-outline" size={20} color={theme.colors.primary} />
-        <Text style={styles.title}>Log follow-up</Text>
+        <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
+        <Text style={styles.title}>Schedule follow-up</Text>
       </View>
-      <Text style={styles.hint}>Add as many follow-ups as you need — each one is saved separately.</Text>
+      <Text style={styles.hint}>
+        {clearingOverdue
+          ? "This lead is overdue — set Follow up date to today or later to clear it. Other overdue leads do not block this save."
+          : "Adds this follow-up to Activity as soon as you save. The date starts at today and drives overdue on the board — move it out for a later follow-up."}
+      </Text>
 
-      {canEditLeadType || canEditStage ? (
-        <>
-          <Text style={styles.label}>Lead type</Text>
-          {canEditLeadType ? (
-            <View style={styles.typeRow}>
-              {LEAD_TYPES.map(type => (
-                <Pressable
-                  key={type.code}
-                  style={[styles.typeChip, leadType === type.code && styles.typeChipActive]}
-                  onPress={() => setLeadType(type.code)}
-                >
-                  <Text
-                    style={[
-                      styles.typeChipText,
-                      leadType === type.code && styles.typeChipTextActive
-                    ]}
-                  >
-                    {type.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : (
-            <View style={styles.readonlyLeadType}>
-              <LeadTypeBadge type={leadType} />
-            </View>
-          )}
-
-          {canEditStage ? (
-            <LeadStagePicker
-              label="Stage"
-              value={stage}
-              onSelect={setStage}
-              disabled={isSubmitting}
-              allowedStages={allowedStageOptions}
-            />
-          ) : (
-            <View style={styles.readonlyField}>
-              <Text style={styles.label}>Stage</Text>
-              <StageBadge stage={stage} />
-            </View>
-          )}
-        </>
-      ) : null}
-
-      <Text style={styles.label}>Follow-up type</Text>
+      <Text style={styles.label}>Type</Text>
       <View style={styles.typeRow}>
         {FOLLOW_UP_TYPES.map(type => (
           <Pressable
@@ -185,76 +124,53 @@ export const FollowUpForm: React.FC<FollowUpFormProps> = ({
         ))}
       </View>
 
-      <Text style={styles.label}>Due date</Text>
-      <View style={styles.typeRow}>
-        {DUE_PRESETS.map(preset => (
-          <Pressable
-            key={preset.id}
-            style={[styles.typeChip, duePreset === preset.id && styles.typeChipActive]}
-            onPress={() => setDuePreset(preset.id)}
-          >
-            <Text
-              style={[
-                styles.typeChipText,
-                duePreset === preset.id && styles.typeChipTextActive
-              ]}
-            >
-              {preset.label}
-            </Text>
-          </Pressable>
-        ))}
-        <Pressable
-          style={[styles.typeChip, duePreset === "custom" && styles.typeChipActive]}
-          onPress={() => setDuePreset("custom")}
-        >
-          <Text
-            style={[styles.typeChipText, duePreset === "custom" && styles.typeChipTextActive]}
-          >
-            Custom
-          </Text>
-        </Pressable>
-      </View>
-
-      {duePreset === "custom" ? (
-        <AppDatePicker
-          label="Custom date"
-          value={customDate}
-          onChange={setCustomDate}
-          minimumDate={new Date()}
-        />
-      ) : (
-        <Text style={styles.duePreview}>Scheduled for: {duePreview}</Text>
-      )}
-
-      <AppTextInput
-        label="Notes"
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-        placeholder="What was discussed? Next steps?"
+      <AppDatePicker
+        label="Follow up date *"
+        value={dueAt}
+        onChange={date => {
+          setDueAt(date);
+          if (dueError) setDueError(null);
+        }}
+        mode="datetime"
+        error={dueError ?? undefined}
       />
 
-      <View style={styles.actions}>
-        <AppButton
-          label={isSubmitting ? "Saving..." : "Schedule follow-up"}
-          onPress={() => void handleSubmit(false)}
-          loading={isSubmitting}
-        />
-        <View style={styles.secondaryBtn}>
-          <AppButton
-            label="Log & mark done"
-            variant="outline"
-            onPress={() => void handleSubmit(true)}
-            loading={isSubmitting}
-          />
-        </View>
-      </View>
+      <AppTextInput
+        label={`${updateLabel} * (min ${FOLLOW_UP_NOTES_MIN_LENGTH} characters)`}
+        value={notes}
+        onChangeText={text => {
+          setNotes(text);
+          if (notesError) setNotesError(null);
+        }}
+        multiline
+        placeholder="What happened, and what to discuss or follow up on…"
+        error={
+          notesError ||
+          (liveNotesError && noteLen > 0 ? liveNotesError : undefined) ||
+          undefined
+        }
+      />
+      <Text
+        style={[
+          styles.charCount,
+          noteLen > 0 && noteLen < FOLLOW_UP_NOTES_MIN_LENGTH ? styles.charCountWarn : null
+        ]}
+      >
+        {noteLen}/{FOLLOW_UP_NOTES_MIN_LENGTH} characters
+      </Text>
+
+      <AppButton
+        label={isSubmitting ? "Saving…" : "Add to Activity"}
+        onPress={() => void handleSubmit()}
+        loading={isSubmitting}
+      />
 
       {successCount > 0 ? (
         <View style={styles.successBanner}>
           <Ionicons name="checkmark-circle" size={18} color={theme.colors.success} />
           <Text style={styles.successText}>
-            {successCount} follow-up{successCount === 1 ? "" : "s"} added. Add another below.
+            {successCount} follow-up{successCount === 1 ? "" : "s"} added to Activity. Add another
+            below.
           </Text>
         </View>
       ) : null}
@@ -297,7 +213,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: theme.spacing(2),
-    marginBottom: theme.spacing(4)
+    marginBottom: theme.spacing(3)
   },
   typeChip: {
     borderWidth: 1,
@@ -319,25 +235,14 @@ const styles = StyleSheet.create({
   typeChipTextActive: {
     color: "#FFFFFF"
   },
-  duePreview: {
-    fontSize: 13,
-    color: theme.colors.primaryDark,
-    fontWeight: "500",
-    marginBottom: theme.spacing(4)
+  charCount: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginTop: -theme.spacing(2),
+    marginBottom: theme.spacing(3)
   },
-  readonlyLeadType: {
-    marginBottom: theme.spacing(4)
-  },
-  readonlyField: {
-    marginBottom: theme.spacing(4)
-  },
-  actions: {
-    marginTop: theme.spacing(2),
-    gap: theme.spacing(3)
-  },
-  secondaryBtn: {
-    marginTop: theme.spacing(1),
-    opacity: 0.92
+  charCountWarn: {
+    color: theme.colors.error
   },
   successBanner: {
     flexDirection: "row",

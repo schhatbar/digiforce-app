@@ -57,8 +57,10 @@ function formatDateValue(date: Date | null, mode: PickerMode): string {
   });
 }
 
-function toNativePickerMode(mode: PickerMode): "date" | "time" {
-  return mode === "time" ? "time" : "date";
+function toNativePickerMode(mode: PickerMode): "date" | "time" | "datetime" {
+  if (mode === "time") return "time";
+  if (mode === "datetime" && Platform.OS === "ios") return "datetime";
+  return "date";
 }
 
 function defaultDisplay(mode: PickerMode): PickerDisplay {
@@ -66,11 +68,20 @@ function defaultDisplay(mode: PickerMode): PickerDisplay {
     return "clock";
   }
 
+  if (mode === "datetime" && Platform.OS === "ios") {
+    return "spinner";
+  }
+
   return Platform.select({
     ios: "inline",
     android: "calendar",
     default: "default"
   }) as PickerDisplay;
+}
+
+function toDatetimeLocalValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export const AppDatePicker: React.FC<AppDatePickerProps> = ({
@@ -86,17 +97,41 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   stacked = false
 }) => {
   const [showPicker, setShowPicker] = useState(false);
+  const [androidStep, setAndroidStep] = useState<"date" | "time">("date");
   const resolvedDisplay = display ?? defaultDisplay(mode);
   const nativeMode = toNativePickerMode(mode);
   const displayLabel = useMemo(() => formatDateValue(value, mode), [value, mode]);
 
   const handleChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
-    if (Platform.OS === "android") {
-      setShowPicker(false);
+    if (event.type === "dismissed" || selectedDate == null) {
+      if (Platform.OS === "android") {
+        setShowPicker(false);
+        setAndroidStep("date");
+      }
+      return;
     }
 
-    if (event.type === "dismissed" || selectedDate == null) {
+    if (mode === "datetime" && Platform.OS === "android") {
+      if (androidStep === "date") {
+        const next = new Date(selectedDate);
+        const base = value ?? new Date();
+        next.setHours(base.getHours(), base.getMinutes(), 0, 0);
+        onChange(next);
+        setAndroidStep("time");
+        // Keep picker open for the time step on Android by flipping mode next render.
+        setShowPicker(true);
+        return;
+      }
+      const merged = new Date(value ?? selectedDate);
+      merged.setHours(selectedDate.getHours(), selectedDate.getMinutes(), 0, 0);
+      onChange(merged);
+      setShowPicker(false);
+      setAndroidStep("date");
       return;
+    }
+
+    if (Platform.OS === "android") {
+      setShowPicker(false);
     }
 
     onChange(selectedDate);
@@ -107,8 +142,12 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       value != null
         ? mode === "time"
           ? value.toTimeString().slice(0, 5)
-          : value.toISOString().slice(0, 10)
+          : mode === "datetime"
+            ? toDatetimeLocalValue(value)
+            : value.toISOString().slice(0, 10)
         : "";
+
+    const webType = mode === "time" ? "time" : mode === "datetime" ? "datetime-local" : "date";
 
     return (
       <View style={[styles.container, stacked && styles.containerStacked]}>
@@ -117,20 +156,26 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
           style={[styles.input, error != null && styles.inputError]}
           value={webValue}
           editable={!disabled}
-          placeholder={mode === "time" ? "Select time" : "Select date"}
+          placeholder={
+            mode === "time" ? "Select time" : mode === "datetime" ? "Select date & time" : "Select date"
+          }
           placeholderTextColor={theme.colors.textSecondary}
           // Web-only: native browser date/time picker
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          {...({ type: mode === "time" ? "time" : "date" } as any)}
+          {...({ type: webType } as any)}
           onChangeText={text => {
             if (!text.trim()) {
               return;
             }
 
-            const parsed =
-              mode === "time"
-                ? new Date(`1970-01-01T${text}:00`)
-                : new Date(`${text}T12:00:00`);
+            let parsed: Date;
+            if (mode === "time") {
+              parsed = new Date(`1970-01-01T${text}:00`);
+            } else if (mode === "datetime") {
+              parsed = new Date(text);
+            } else {
+              parsed = new Date(`${text}T12:00:00`);
+            }
 
             if (!Number.isNaN(parsed.getTime())) {
               onChange(parsed);
@@ -142,14 +187,28 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
     );
   }
 
-  const showInlineIosCalendar = Platform.OS === "ios" && resolvedDisplay === "inline" && showPicker;
+  const showInlineIosCalendar =
+    Platform.OS === "ios" && resolvedDisplay === "inline" && showPicker && mode !== "datetime";
+
+  const activeNativeMode: "date" | "time" | "datetime" =
+    mode === "datetime" && Platform.OS === "android"
+      ? androidStep
+      : nativeMode;
+
+  const activeDisplay =
+    mode === "datetime" && Platform.OS === "android" && androidStep === "time"
+      ? "clock"
+      : resolvedDisplay;
 
   return (
     <View style={[styles.container, stacked && styles.containerStacked]}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
         style={[styles.input, styles.pressableInput, error != null && styles.inputError]}
-        onPress={() => setShowPicker(true)}
+        onPress={() => {
+          setAndroidStep("date");
+          setShowPicker(true);
+        }}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -167,8 +226,8 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       {showInlineIosCalendar ? (
         <DateTimePicker
           value={value ?? new Date()}
-          mode={nativeMode}
-          display={resolvedDisplay}
+          mode={activeNativeMode as "date" | "time"}
+          display={activeDisplay}
           onChange={handleChange}
           minimumDate={minimumDate}
           maximumDate={maximumDate}
@@ -178,8 +237,9 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
       {showPicker && !showInlineIosCalendar ? (
         <DateTimePicker
           value={value ?? new Date()}
-          mode={nativeMode}
-          display={resolvedDisplay}
+          // iOS supports `datetime`; Android uses date→time steps above.
+          mode={(Platform.OS === "ios" ? activeNativeMode : androidStep) as "date" | "time" | "datetime"}
+          display={activeDisplay}
           onChange={handleChange}
           minimumDate={minimumDate}
           maximumDate={maximumDate}

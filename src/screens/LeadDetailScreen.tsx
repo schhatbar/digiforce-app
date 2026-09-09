@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Linking,
@@ -19,56 +19,44 @@ import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { LeadStagePicker } from "@components/sales/LeadStagePicker";
 import { LeadTypePicker } from "@components/sales/LeadTypePicker";
 import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
-import { FollowUpListItem } from "@components/sales/FollowUpListItem";
+import { LeadFollowUpsPanel } from "@components/sales/LeadFollowUpsPanel";
+import type { FollowUpFormSubmit } from "@components/sales/FollowUpForm";
+import { LeadClientDetailsReadout } from "@components/sales/LeadClientDetailsReadout";
 import { LeadProposalsPanel } from "@components/sales/LeadProposalsPanel";
-import {
-  LeadActivityFieldsForm,
-  type LeadActivityFieldsValue
-} from "@components/sales/LeadActivityFieldsForm";
 import { StageBadge } from "@components/sales/StageBadge";
-import { convertLead, getSalesLeadById, listFollowUps, patchLead, patchLeadStage } from "@api/salesApi";
+import {
+  convertLead,
+  createFollowUp,
+  getBookingStatus,
+  getLeadHistory,
+  getSalesLeadById,
+  patchLead,
+  patchLeadStage
+} from "@api/salesApi";
+import { EntityHistoryTimeline } from "@components/history/EntityHistoryTimeline";
+import { BookingBlockedBanner } from "@components/sales/BookingBlockedBanner";
 import { getAllowedTargetStages, canTransitionLeadStage } from "@utils/salesPipelineStage";
 import { formatLeadDateTime } from "@config/salesSpanco";
 import { DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
-import { formatMeetingMode } from "@config/salesLeadMeetingModes";
-import { formatAssigneesDisplay } from "@utils/mapSales";
 import { getBucketColors, getFollowUpDisplayState } from "@utils/leadScheduleBucket";
-import { saveActivityWithFollowUps } from "@utils/leadActivityFollowUp";
+import { isCalendarDateBeforeToday } from "@utils/calendarDay";
+import {
+  isClearingOverdueLead,
+  normalizeBookingStatus
+} from "@utils/bookingStatusUtils";
 import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { getStageColor } from "@theme/stageColors";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { useAppToast } from "@hooks/useAppToast";
 import { usePermissions } from "@hooks/usePermissions";
-import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import type { RootStackParamList } from "@navigation/routes";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { SalesFollowUp, LeadType, SpancoStage, SalesLead } from "@types/domain";
-import { validateMeetingActivityFields } from "@utils/leadActivityValidation";
+import type { LeadType, SpancoStage } from "@types/domain";
 import { theme } from "@theme/theme";
 
 type LeadDetailRoute = RouteProp<RootStackParamList, "LeadDetail">;
-
-function isCompleted(followUp: SalesFollowUp): boolean {
-  return followUp.completedAt != null && followUp.completedAt !== "";
-}
-
-function buildActivityDraft(lead: SalesLead): LeadActivityFieldsValue {
-  return {
-    companyWebsite: lead.companyWebsite ?? "",
-    meetingAt: lead.meetingAt ?? null,
-    firstCallAt: lead.firstCallAt ?? null,
-    followUpAt: lead.followUpAt ?? null,
-    meetingMode: lead.meetingMode ?? null,
-    location: lead.location ?? "",
-    state: lead.state ?? "",
-    country: lead.country ?? "",
-    briefSummary: lead.briefSummary ?? "",
-    callingFeedback: lead.callingFeedback ?? "",
-    productPitch: lead.productPitch ?? "",
-    notes: lead.notes ?? ""
-  };
-}
+type LeadDetailTab = "followUps" | "details" | "history";
 
 function useLeadById(leadId: string) {
   const { data: lead = null, isLoading } = useQuery({
@@ -80,76 +68,49 @@ function useLeadById(leadId: string) {
   return { lead, isLoading };
 }
 
-function ActivityReadonlyFields({ lead }: { lead: SalesLead }) {
-  return (
-    <View style={styles.readonlyFields}>
-      {lead.companyWebsite ? (
-        <ReadonlyField label="Company website" value={lead.companyWebsite} />
-      ) : null}
-      {lead.meetingAt ? (
-        <ReadonlyField label="Meeting date" value={formatLeadDateTime(lead.meetingAt)} />
-      ) : null}
-      {lead.meetingMode ? (
-        <ReadonlyField label="Meeting mode" value={formatMeetingMode(lead.meetingMode)} />
-      ) : null}
-      {lead.firstCallAt ? (
-        <ReadonlyField label="Call date" value={formatLeadDateTime(lead.firstCallAt)} />
-      ) : null}
-      {lead.followUpAt ? (
-        <ReadonlyField label="Follow-up date" value={formatLeadDateTime(lead.followUpAt)} />
-      ) : null}
-      {lead.location ? <ReadonlyField label="City" value={lead.location} /> : null}
-      {lead.state ? <ReadonlyField label="State" value={lead.state} /> : null}
-      {lead.country ? <ReadonlyField label="Country" value={lead.country} /> : null}
-      {lead.callingFeedback ? (
-        <ReadonlyField label="Calling feedback" value={lead.callingFeedback} />
-      ) : null}
-      {lead.briefSummary ? (
-        <ReadonlyField label="Brief summary of discussion" value={lead.briefSummary} />
-      ) : null}
-      {lead.productPitch ? (
-        <ReadonlyField label="Service pitched" value={lead.productPitch} />
-      ) : null}
-      {lead.notes ? <ReadonlyField label="Notes" value={lead.notes} /> : null}
-    </View>
-  );
-}
-
 export const LeadDetailScreen: React.FC = () => {
   const route = useRoute<LeadDetailRoute>();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { leadId } = route.params;
   const queryClient = useQueryClient();
   const { canManageLeads, canCreateFollowUp } = usePermissions();
-  const [activeTab, setActiveTab] = useState<"activity" | "history">("activity");
-  const [activityDraft, setActivityDraft] = useState<LeadActivityFieldsValue>({});
-  const [activityErrors, setActivityErrors] = useState<{ companyWebsite?: string | null; briefSummary?: string | null }>({});
+  const [activeTab, setActiveTab] = useState<LeadDetailTab>("followUps");
   const scrollRef = useRef<ScrollView>(null);
 
   const { lead, isLoading } = useLeadById(leadId);
 
-  useEffect(() => {
-    if (lead) {
-      setActivityDraft(buildActivityDraft(lead));
-    }
-  }, [lead]);
-
-  const { data: followUps = [], refetch: refetchFollowUps } = useQuery({
-    queryKey: ["sales-follow-ups", leadId],
-    queryFn: () => listFollowUps(leadId),
+  const { data: historyFeed, isLoading: historyLoading } = useQuery({
+    queryKey: ["lead-history", leadId],
+    queryFn: () => getLeadHistory(leadId, { limit: 100 }),
     enabled: leadId != null && leadId !== ""
   });
 
-  const completedFollowUps = useMemo(
-    () => followUps.filter(f => isCompleted(f)),
-    [followUps]
+  const { data: bookingStatus } = useQuery({
+    queryKey: ["sales-leads-booking-status"],
+    queryFn: getBookingStatus,
+    enabled: canManageLeads
+  });
+
+  const otherOverdueItems = useMemo(() => {
+    if (!bookingStatus) return [];
+    return normalizeBookingStatus(bookingStatus, new Map(), {
+      excludeLeadId: leadId
+    }).actionableItems;
+  }, [bookingStatus, leadId]);
+
+  const leadIsOverdue = useMemo(
+    () => Boolean(lead?.followUpAt && isCalendarDateBeforeToday(lead.followUpAt)),
+    [lead?.followUpAt]
   );
+
+  const historyItems = historyFeed?.items ?? [];
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["sales-leads"] });
     void queryClient.invalidateQueries({ queryKey: ["sales-lead", leadId] });
-    void queryClient.invalidateQueries({ queryKey: ["sales-follow-ups", leadId] });
+    void queryClient.invalidateQueries({ queryKey: ["lead-history", leadId] });
     void queryClient.invalidateQueries({ queryKey: ["sales", "proposals", leadId] });
+    void queryClient.invalidateQueries({ queryKey: ["sales-leads-booking-status"] });
   }, [queryClient, leadId]);
 
   const toast = useAppToast();
@@ -160,27 +121,6 @@ export const LeadDetailScreen: React.FC = () => {
     successMessage: "Stage updated",
     errorMessage: "Could not update stage",
     onSuccess: invalidate
-  });
-
-  const activityMutation = useMutationFeedback({
-    mutationFn: () =>
-      saveActivityWithFollowUps({
-        leadId,
-        leadType: resolvedLeadType,
-        draft: activityDraft,
-        canCreateFollowUp
-      }),
-    successMessage: "Activity saved successfully",
-    errorMessage: "Could not save activity",
-    onSuccess: () => {
-      invalidate();
-      void refetchFollowUps();
-      void queryClient.invalidateQueries({ queryKey: ["sales-leads-booking-status"] });
-      setActiveTab("history");
-      requestAnimationFrame(() => {
-        scrollRef.current?.scrollTo({ y: 0, animated: true });
-      });
-    }
   });
 
   const leadTypeMutation = useMutationFeedback({
@@ -206,37 +146,57 @@ export const LeadDetailScreen: React.FC = () => {
     }
   });
 
-  const handleSaveActivity = useCallback(() => {
-    if (!canManageLeads) return;
-    if (resolvedLeadType === "meeting" && !activityDraft.meetingAt) {
-      toast.error("Date of meeting is required for meeting leads");
-      return;
-    }
-    if (resolvedLeadType === "meeting") {
-      const errors = validateMeetingActivityFields({
-        companyWebsite: activityDraft.companyWebsite,
-        briefSummary: activityDraft.briefSummary,
-        requireBriefSummary: true
+  const logFollowUpMutation = useMutationFeedback({
+    mutationFn: async (payload: FollowUpFormSubmit) => {
+      // createFollowUp updates lead.followUpAt and skips the booking guard when clearing
+      // this overdue lead (today+). Matches web Schedule follow-up → Add to Activity.
+      await createFollowUp({
+        leadId,
+        type: payload.type,
+        dueAt: payload.dueAt,
+        notes: payload.notes
       });
-      setActivityErrors(errors);
-      if (errors.companyWebsite || errors.briefSummary) {
-        toast.error(errors.briefSummary || errors.companyWebsite || "Fix activity field errors");
-        return;
-      }
-    } else if (activityDraft.companyWebsite?.trim()) {
-      const errors = validateMeetingActivityFields({
-        companyWebsite: activityDraft.companyWebsite,
-        requireBriefSummary: false
-      });
-      if (errors.companyWebsite) {
-        setActivityErrors(errors);
-        toast.error(errors.companyWebsite);
-        return;
-      }
+    },
+    successMessage: "Follow-up added to Activity",
+    errorMessage: "Could not save follow-up",
+    onSuccess: () => {
+      invalidate();
+      setActiveTab("history");
     }
-    setActivityErrors({});
-    activityMutation.mutate(undefined);
-  }, [canManageLeads, resolvedLeadType, activityDraft, activityMutation, toast]);
+  });
+
+  const handleSubmitFollowUp = useCallback(
+    async (payload: FollowUpFormSubmit) => {
+      if (!canCreateFollowUp) {
+        toast.error("You do not have permission to log follow-ups");
+        throw new Error("Missing follow-up permission");
+      }
+      if (!payload.dueAt) {
+        toast.error("Follow up date is required");
+        throw new Error("Due date required");
+      }
+      // Client-side mirror of backend skip: clearing THIS overdue lead is always allowed.
+      if (
+        !leadIsOverdue &&
+        otherOverdueItems.length > 0 &&
+        !isClearingOverdueLead(lead, payload.dueAt)
+      ) {
+        toast.error(
+          "Update other overdue follow-up dates to today or later before booking on this lead."
+        );
+        throw new Error("Booking blocked by other overdue leads");
+      }
+      await logFollowUpMutation.mutateAsync(payload);
+    },
+    [
+      canCreateFollowUp,
+      lead,
+      leadIsOverdue,
+      logFollowUpMutation,
+      otherOverdueItems.length,
+      toast
+    ]
+  );
 
   const handleStageChange = useCallback(
     (stage: SpancoStage) => {
@@ -321,52 +281,24 @@ export const LeadDetailScreen: React.FC = () => {
                 <Text style={styles.quickBtnText}>Email</Text>
               </Pressable>
             ) : null}
-          </View>
-
-          <View style={styles.detailsFields}>
-            <LabelValueRow
-              label="Date"
-              value={
-                lead.createdFromTimestamp || lead.updatedAt
-                  ? formatLeadDateTime(lead.createdFromTimestamp ?? lead.updatedAt ?? "")
-                  : "—"
-              }
-            />
-            <LabelValueRow label="Company" value={lead.companyName} />
-            <LabelValueRow label="Client name" value={lead.contactName || "—"} />
-            <LabelValueRow
-              label="Phone"
-              value={lead.phone || "—"}
-              onValuePress={
-                lead.phone ? () => openPhoneContactActions(lead.phone!) : undefined
-              }
-            />
-            <LabelValueRow label="Email" value={lead.email || "—"} />
-            {(lead.location || lead.state) ? (
-              <LabelValueRow
-                label="City"
-                value={
-                  [lead.location, lead.state].filter(part => part?.trim()).join(", ") || "—"
-                }
-              />
-            ) : null}
-            <LabelValueRow label="Owner" value={lead.owner?.name ?? "—"} />
-            <LabelValueRow
-              label="Assignees"
-              value={formatAssigneesDisplay(lead)}
-              isLast={lead.linkedClient == null}
-            />
-            {lead.linkedClient ? (
-              <LabelValueRow
-                label="Linked client"
-                value={lead.linkedClient.companyName}
-                isLast
-              />
-            ) : null}
+            <Pressable
+              style={styles.quickBtn}
+              onPress={() => setActiveTab("details")}
+              accessibilityRole="button"
+              accessibilityLabel="Open client details"
+            >
+              <Ionicons name="information-circle-outline" size={18} color={theme.colors.primary} />
+              <Text style={styles.quickBtnText}>Details</Text>
+            </Pressable>
           </View>
 
           {lead.followUpAt ? (
-            <View style={styles.nextFollowUpRow}>
+            <Pressable
+              style={styles.nextFollowUpRow}
+              onPress={() => setActiveTab("followUps")}
+              accessibilityRole="button"
+              accessibilityLabel="Open follow-ups tab"
+            >
               <Ionicons
                 name="calendar-outline"
                 size={16}
@@ -391,8 +323,23 @@ export const LeadDetailScreen: React.FC = () => {
               >
                 {formatLeadDateTime(lead.followUpAt)}
               </Text>
-            </View>
-          ) : null}
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+            </Pressable>
+          ) : (
+            <Pressable
+              style={styles.nextFollowUpRow}
+              onPress={() => setActiveTab("followUps")}
+              accessibilityRole="button"
+              accessibilityLabel="Schedule follow-up"
+            >
+              <Ionicons name="calendar-outline" size={16} color={theme.colors.warning} />
+              <Text style={styles.nextFollowUpLabel}>Follow-up not set</Text>
+              <Text style={[styles.nextFollowUpValue, { color: theme.colors.primary }]}>
+                Schedule
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
+            </Pressable>
+          )}
 
           {canManageLeads && lead.status !== "converted" ? (
             <AppButton
@@ -442,64 +389,67 @@ export const LeadDetailScreen: React.FC = () => {
         <View style={styles.tabsWrap}>
           <SegmentedTabs
             activeId={activeTab}
-            onChange={id => setActiveTab(id as "activity" | "history")}
+            onChange={id => setActiveTab(id as LeadDetailTab)}
             options={[
-              { id: "activity", label: "Activity" },
-              { id: "history", label: "History", badge: completedFollowUps.length }
+              { id: "followUps", label: "Follow-ups" },
+              { id: "details", label: "Details" },
+              {
+                id: "history",
+                label: "Activity",
+                badge: historyItems.length || undefined
+              }
             ]}
           />
         </View>
 
-        {activeTab === "activity" ? (
+        {activeTab === "followUps" ? (
+          <>
+            {canManageLeads && otherOverdueItems.length > 0 ? (
+              <View style={styles.bookingBannerWrap}>
+                <BookingBlockedBanner
+                  items={otherOverdueItems}
+                  variant="clearHint"
+                  onOpenLead={id => navigation.push("LeadDetail", { leadId: id })}
+                />
+              </View>
+            ) : null}
+            <LeadFollowUpsPanel
+              canManage={canCreateFollowUp && lead.status === "open"}
+              isSubmitting={logFollowUpMutation.isPending}
+              clearingOverdue={leadIsOverdue}
+              onSubmitFollowUp={handleSubmitFollowUp}
+            />
+          </>
+        ) : null}
+
+        {activeTab === "details" ? (
           <AppCard style={styles.tabCard}>
             <View style={styles.activityHeader}>
               <View style={styles.activityHeaderText}>
-                <Text style={styles.blockTitle}>Activity details</Text>
+                <Text style={styles.blockTitle}>Client details</Text>
                 <Text style={styles.blockHint}>
-                  Fields change by lead type ({resolvedLeadType === "meeting" ? "Meeting" : "Call"})
+                  Labels only — same as web. Schedule follow-ups on the Follow-ups tab; they appear under
+                  Activity.
                 </Text>
               </View>
               <LeadTypeBadge type={resolvedLeadType} compact />
             </View>
-
-            {canManageLeads ? (
-              <>
-                <LeadActivityFieldsForm
-                  leadType={resolvedLeadType}
-                  value={activityDraft}
-                  onChange={patch => {
-                    setActivityDraft(prev => ({ ...prev, ...patch }));
-                    if (patch.companyWebsite !== undefined || patch.briefSummary !== undefined) {
-                      setActivityErrors({});
-                    }
-                  }}
-                  showNotes
-                  companyWebsiteError={activityErrors.companyWebsite}
-                  briefSummaryError={activityErrors.briefSummary}
-                />
-                <AppButton
-                  label={activityMutation.isPending ? "Saving..." : "Save activity details"}
-                  onPress={handleSaveActivity}
-                  loading={activityMutation.isPending}
-                  style={styles.formButton}
-                />
-              </>
-            ) : (
-              <ActivityReadonlyFields lead={lead} />
-            )}
+            <LeadClientDetailsReadout lead={lead} />
           </AppCard>
         ) : null}
 
         {activeTab === "history" ? (
-          <View style={styles.section}>
-            {completedFollowUps.length === 0 ? (
-              <Text style={styles.emptyFollowUps}>No activity history yet.</Text>
-            ) : (
-              completedFollowUps.map(item => (
-                <FollowUpListItem key={item.id} followUp={item} />
-              ))
-            )}
-          </View>
+          <AppCard style={styles.tabCard}>
+            <Text style={styles.blockTitle}>Activity</Text>
+            <Text style={styles.blockHint}>
+              Field edits, stage changes, proposals, and follow-ups.
+            </Text>
+            <EntityHistoryTimeline
+              items={historyItems}
+              isLoading={historyLoading}
+              emptyMessage="No activity yet. New edits and follow-ups will appear here."
+            />
+          </AppCard>
         ) : null}
 
         <View style={styles.proposalsSection}>
@@ -516,15 +466,6 @@ export const LeadDetailScreen: React.FC = () => {
   );
 };
 
-function ReadonlyField({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.readonlyField}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[styles.infoText, styles.readonlyValue]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -534,14 +475,15 @@ const styles = StyleSheet.create({
     padding: theme.spacing(3),
     paddingBottom: theme.spacing(8)
   },
+  bookingBannerWrap: {
+    marginHorizontal: -theme.spacing(3),
+    marginBottom: theme.spacing(2)
+  },
   detailsCard: {
     borderLeftWidth: 4,
     marginBottom: theme.spacing(2),
     paddingVertical: theme.spacing(4),
     paddingHorizontal: theme.spacing(4)
-  },
-  detailsFields: {
-    marginTop: theme.spacing(3)
   },
   tabsWrap: {
     marginBottom: theme.spacing(3)
@@ -555,9 +497,6 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(3),
     paddingVertical: theme.spacing(4),
     paddingHorizontal: theme.spacing(4)
-  },
-  formButton: {
-    marginTop: theme.spacing(4)
   },
   heroActionButton: {
     marginTop: theme.spacing(3)
@@ -587,6 +526,7 @@ const styles = StyleSheet.create({
   },
   quickActions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: theme.spacing(2),
     marginTop: theme.spacing(3)
   },
@@ -625,9 +565,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     textAlign: "right"
   },
-  section: {
-    marginTop: theme.spacing(1)
-  },
   blockTitle: {
     fontSize: 16,
     fontWeight: "700",
@@ -650,12 +587,6 @@ const styles = StyleSheet.create({
   activityHeaderText: {
     flex: 1
   },
-  readonlyFields: {
-    gap: theme.spacing(3)
-  },
-  readonlyField: {
-    marginBottom: theme.spacing(0.5)
-  },
   infoLabel: {
     fontSize: 12,
     fontWeight: "600",
@@ -663,26 +594,6 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(1),
     textTransform: "uppercase",
     letterSpacing: 0.3
-  },
-  infoText: {
-    fontSize: 14,
-    color: theme.colors.text,
-    lineHeight: 20
-  },
-  readonlyValue: {
-    paddingVertical: theme.spacing(2.5),
-    paddingHorizontal: theme.spacing(3),
-    borderRadius: 10,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: "hidden"
-  },
-  emptyFollowUps: {
-    textAlign: "center",
-    color: theme.colors.textSecondary,
-    paddingVertical: theme.spacing(3),
-    marginBottom: theme.spacing(2)
   },
   proposalsSection: {
     marginTop: theme.spacing(1),

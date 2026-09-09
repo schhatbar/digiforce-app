@@ -13,12 +13,20 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "DigiForce uses your location to verify you are at the office when clocking in."
+        "NSLocationWhenInUseUsageDescription": "DigiForce uses your location to verify you are at the office for clock-in, breaks, and clock-out.",
+        "NSCameraUsageDescription": "DigiForce uses the camera so you can take a profile photo for your visiting card.",
+        "NSPhotoLibraryUsageDescription": "DigiForce uses your photos for your profile picture on visiting and ID cards."
       }
     },
     "android": {
       "package": "com.digitological.digiforce",
       "versionCode": 1,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -36,9 +44,18 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "DigiForce uses your photos for your profile picture on visiting and ID cards.",
+          "cameraPermission": "DigiForce uses the camera so you can take a profile photo for your visiting card."
+        }
+      ],
+      [
         "expo-location",
         {
-          "locationWhenInUsePermission": "DigiForce uses your location to verify you are at the office when clocking in."
+          "locationWhenInUsePermission": "DigiForce uses your location to verify you are at the office for clock-in, breaks, and clock-out. Allow While using the app so punches work without asking every time.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
         }
       ],
       [

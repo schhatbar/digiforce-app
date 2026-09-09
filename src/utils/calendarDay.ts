@@ -44,6 +44,16 @@ export function isCalendarDateBeforeToday(
   return key < today;
 }
 
+export function isCalendarDateTodayOrLater(
+  dateValue: string | Date | null | undefined,
+  timeZone: string = DEFAULT_APP_TIMEZONE
+): boolean {
+  const key = calendarDayKey(dateValue, timeZone);
+  if (!key) return false;
+  const today = dayKeyInTz(new Date(), timeZone);
+  return key >= today;
+}
+
 export function getCalendarDayBucket(
   dateValue: string | Date | null | undefined,
   timeZone: string = DEFAULT_APP_TIMEZONE

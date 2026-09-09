@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "@hooks/useAuth";
 import { Avatar } from "@components/ui/Avatar";
 import { AppCard } from "@components/ui/AppCard";
@@ -10,12 +12,24 @@ import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { ProfileActionRow } from "@components/profile/ProfileActionRow";
 import { ProfileInfoRow } from "@components/profile/ProfileInfoRow";
 import { ThemePresetPicker } from "@components/profile/ThemePresetPicker";
+import { VisitingCardView } from "@components/profile/VisitingCardView";
+import { IdCardView } from "@components/profile/IdCardView";
 import { useMobileMenu } from "@hooks/useMobileMenu";
 import { useAppTheme } from "@hooks/useAppTheme";
+import { useAppToast } from "@hooks/useAppToast";
 import { APP_NAME } from "@config/appConfig";
 import { getApiBaseUrl } from "@config/env";
 import { formatUserRoleLabels, getUserRoleLabels } from "@utils/formatUserRoles";
 import { theme } from "@theme/theme";
+import { fetchHrMeCards, fetchHrMeProfile, uploadMyPhoto } from "@api/hrCardsApi";
+import { getApiErrorMessage } from "@api/client";
+
+function formatJoinDate(value?: string | null): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
 
 function AccessStat({
   value,
@@ -44,6 +58,8 @@ function AccessStat({
 export const ProfileScreen: React.FC = () => {
   const { user, logout, loading } = useAuth();
   const { theme: appTheme } = useAppTheme();
+  const toast = useAppToast();
+  const queryClient = useQueryClient();
   const {
     hasAnyMenuAccess,
     hasImplementedModule,
@@ -54,6 +70,85 @@ export const ProfileScreen: React.FC = () => {
 
   const roleLabels = useMemo(() => getUserRoleLabels(user), [user]);
   const helpUrl = getApiBaseUrl().replace(/\/api\/?$/, "") + "/help";
+
+  const { data: hrProfile } = useQuery({
+    queryKey: ["hr-me-profile"],
+    queryFn: fetchHrMeProfile,
+    enabled: user != null,
+    retry: false
+  });
+  const employee = hrProfile?.employee ?? null;
+  const isEmployee = Boolean(employee);
+
+  const { data: cards } = useQuery({
+    queryKey: ["hr-me-cards"],
+    queryFn: fetchHrMeCards,
+    enabled: isEmployee,
+    retry: false
+  });
+
+  const photoUrl = employee?.photoUrl ?? cards?.photoUrl ?? null;
+
+  const uploadPhoto = useMutation({
+    mutationFn: uploadMyPhoto,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["hr-me-profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-me-cards"] });
+      toast.success("Photo updated");
+    },
+    onError: (err: unknown) => {
+      toast.error(getApiErrorMessage(err, "Could not upload photo."));
+    }
+  });
+
+  const pickFromLibrary = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      toast.error("Allow photo library access to upload a profile picture.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.85
+    });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    uploadPhoto.mutate({
+      uri: asset.uri,
+      name: asset.fileName || "photo.jpg",
+      type: asset.mimeType || "image/jpeg"
+    });
+  };
+
+  const pickFromCamera = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      toast.error("Allow camera access to take a profile picture.");
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.85
+    });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    uploadPhoto.mutate({
+      uri: asset.uri,
+      name: asset.fileName || "photo.jpg",
+      type: asset.mimeType || "image/jpeg"
+    });
+  };
+
+  const onChangePhoto = () => {
+    Alert.alert("Profile photo", "Choose a source", [
+      { text: "Camera", onPress: () => void pickFromCamera() },
+      { text: "Photo library", onPress: () => void pickFromLibrary() },
+      { text: "Cancel", style: "cancel" }
+    ]);
+  };
 
   if (user == null) {
     return null;
@@ -91,10 +186,28 @@ export const ProfileScreen: React.FC = () => {
         >
           <View style={[styles.heroGlow, { backgroundColor: appTheme.colors.primaryLight }]} />
           <View style={[styles.avatarRing, { borderColor: appTheme.colors.primaryLight }]}>
-            <Avatar name={user.name} avatarUrl={user.avatarUrl} size={88} />
+            <Avatar name={employee?.fullName || user.name} avatarUrl={photoUrl} size={88} />
+            {isEmployee ? (
+              <Pressable
+                onPress={onChangePhoto}
+                disabled={uploadPhoto.isPending}
+                style={[styles.cameraBtn, { backgroundColor: appTheme.colors.primary }]}
+                accessibilityRole="button"
+                accessibilityLabel="Upload photo"
+              >
+                <Ionicons name="camera" size={16} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
           </View>
-          <Text style={styles.name}>{user.name}</Text>
-          <Text style={styles.email}>{user.email}</Text>
+          <Text style={styles.name}>{employee?.fullName || user.name}</Text>
+          <Text style={styles.email}>{employee?.workEmail || user.email}</Text>
+          {isEmployee ? (
+            <Pressable onPress={onChangePhoto} disabled={uploadPhoto.isPending} hitSlop={8}>
+              <Text style={[styles.changePhoto, { color: appTheme.colors.primary }]}>
+                {uploadPhoto.isPending ? "Uploading…" : photoUrl ? "Change photo" : "Upload photo"}
+              </Text>
+            </Pressable>
+          ) : null}
 
           {roleLabels.length > 0 ? (
             <View style={styles.rolesWrap}>
@@ -122,6 +235,43 @@ export const ProfileScreen: React.FC = () => {
             </View>
           )}
         </View>
+
+        {isEmployee && employee ? (
+          <>
+            <Text style={styles.sectionTitle}>Work details</Text>
+            <AppCard style={styles.sectionCard}>
+              <ProfileInfoRow icon="card-outline" label="Employee code" value={employee.employeeCode} />
+              <ProfileInfoRow icon="briefcase-outline" label="Designation" value={employee.designation?.name} />
+              <ProfileInfoRow icon="business-outline" label="Department" value={employee.department} />
+              <ProfileInfoRow icon="location-outline" label="Location" value={employee.location} />
+              <ProfileInfoRow icon="people-outline" label="Reporting manager" value={employee.manager?.fullName} />
+              <ProfileInfoRow
+                icon="calendar-outline"
+                label="Joining date"
+                value={formatJoinDate(employee.joiningDate)}
+                isLast
+              />
+            </AppCard>
+          </>
+        ) : null}
+
+        {isEmployee && cards?.visiting ? (
+          <>
+            <Text style={styles.sectionTitle}>Visiting card</Text>
+            <View style={styles.visitingWrap}>
+              <VisitingCardView card={cards.visiting} />
+            </View>
+          </>
+        ) : null}
+
+        {isEmployee && cards?.id ? (
+          <>
+            <Text style={styles.sectionTitle}>ID card</Text>
+            <View style={styles.visitingWrap}>
+              <IdCardView card={cards.id} photoUrl={photoUrl} />
+            </View>
+          </>
+        ) : null}
 
         <Text style={styles.sectionTitle}>Account</Text>
         <AppCard style={styles.sectionCard}>
@@ -254,12 +404,31 @@ const styles = StyleSheet.create({
     opacity: 0.7
   },
   avatarRing: {
+    position: "relative",
     padding: 4,
     borderRadius: 999,
     borderWidth: 3,
     borderColor: theme.colors.primaryLight,
     backgroundColor: theme.colors.surface,
     marginBottom: theme.spacing(3)
+  },
+  cameraBtn: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  changePhoto: {
+    marginTop: theme.spacing(1.5),
+    fontSize: 13,
+    fontWeight: "700"
+  },
+  visitingWrap: {
+    marginBottom: theme.spacing(4)
   },
   name: {
     fontSize: 24,

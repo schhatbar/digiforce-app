@@ -18,7 +18,6 @@ import {
 } from "@components/sales/LeadActivityFieldsForm";
 import { BookingBlockedBanner } from "@components/sales/BookingBlockedBanner";
 import { normalizeBookingStatus } from "@utils/bookingStatusUtils";
-import { createClient } from "@api/clientsApi";
 import { createLead, getBookingStatus } from "@api/salesApi";
 import { LEAD_TYPES, DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
 import { MODULE_PALETTE } from "@config/dashboardPalette";
@@ -48,7 +47,6 @@ export const CreateLeadScreen: React.FC = () => {
   const [assignedUserIds, setAssignedUserIds] = useState<string[]>([]);
   const [clientMode, setClientMode] = useState<ClientLinkMode>("none");
   const [linkedClientId, setLinkedClientId] = useState<string | null>(null);
-  const [newClientName, setNewClientName] = useState("");
   const [activityFields, setActivityFields] = useState<LeadActivityFieldsValue>({});
 
   const toast = useAppToast();
@@ -80,15 +78,14 @@ export const CreateLeadScreen: React.FC = () => {
 
   const createMutation = useMutationFeedback({
     mutationFn: async () => {
-      let clientId = linkedClientId ?? undefined;
-      if (clientMode === "create" && newClientName.trim()) {
-        const client = await createClient({
-          companyName: newClientName.trim(),
-          contactPerson: contactName.trim() || undefined,
-          phone: phone.trim() || undefined,
-          email: email.trim() || undefined
+      if (clientMode === "link" && linkedClientId) {
+        return createLead({
+          existingClientId: linkedClientId,
+          leadType,
+          stage,
+          assignedUserIds: assignedUserIds.length > 0 ? assignedUserIds : undefined,
+          ...activityPayload
         });
-        clientId = client.id;
       }
       return createLead({
         companyName: companyName.trim(),
@@ -98,7 +95,6 @@ export const CreateLeadScreen: React.FC = () => {
         leadType,
         stage,
         assignedUserIds: assignedUserIds.length > 0 ? assignedUserIds : undefined,
-        linkedClientId: clientMode === "link" ? clientId : clientMode === "create" ? clientId : undefined,
         ...activityPayload
       });
     },
@@ -116,13 +112,20 @@ export const CreateLeadScreen: React.FC = () => {
       toast.error("Update overdue follow-up dates before creating a new lead.");
       return;
     }
-    if (!companyName.trim()) {
-      toast.error("Company name is required");
-      return;
-    }
-    if (!phone.trim()) {
-      toast.error("Phone is required");
-      return;
+    if (clientMode === "link") {
+      if (!linkedClientId) {
+        toast.error("Select an existing client to link, or choose None");
+        return;
+      }
+    } else {
+      if (!companyName.trim()) {
+        toast.error("Company name is required");
+        return;
+      }
+      if (!phone.trim()) {
+        toast.error("Phone is required");
+        return;
+      }
     }
     if (leadType === "meeting" && !activityFields.meetingAt) {
       toast.error("Date of meeting is required for meeting leads");
@@ -272,8 +275,6 @@ export const CreateLeadScreen: React.FC = () => {
             onModeChange={setClientMode}
             linkedClientId={linkedClientId}
             onLinkedClientChange={setLinkedClientId}
-            createCompanyName={newClientName}
-            onCreateCompanyNameChange={setNewClientName}
             embedded
           />
           <View style={formFieldStyles.divider} />

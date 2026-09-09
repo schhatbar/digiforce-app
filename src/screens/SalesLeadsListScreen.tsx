@@ -398,6 +398,7 @@ export const SalesLeadsListScreen: React.FC = () => {
         {canManageLeads && bookingBannerItems.length > 0 ? (
           <BookingBlockedBanner
             items={bookingBannerItems}
+            variant="clearHint"
             onOpenLead={leadId => rootNavigation.navigate("LeadDetail", { leadId })}
           />
         ) : null}

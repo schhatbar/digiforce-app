@@ -9,6 +9,7 @@ import { AppNavigator } from "@navigation/AppNavigator";
 import { navigationRef } from "@navigation/navigationRef";
 import { AppToastHost } from "@components/ui/AppToast";
 import { PushNotificationRegistrar } from "@components/PushNotificationRegistrar";
+import { LeadOfferAcceptOverlay } from "@components/sales/LeadOfferAcceptOverlay";
 import { LoadingOverlayProvider } from "@components/ui/LoadingOverlay";
 import { AuthProvider } from "@hooks/useAuth";
 import { AppThemeProvider, useAppTheme } from "@hooks/useAppTheme";
@@ -28,6 +29,7 @@ function ThemedAppShell() {
         <StatusBar barStyle="dark-content" backgroundColor={theme.colors.surface} />
         <PushNotificationRegistrar />
         <AppNavigator />
+        <LeadOfferAcceptOverlay />
       </NavigationContainer>
       <AppToastHost />
     </LoadingOverlayProvider>

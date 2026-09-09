@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppCard } from "@components/ui/AppCard";
 import { formatFollowUpType, formatLeadDateTime } from "@config/salesSpanco";
@@ -10,6 +10,7 @@ interface FollowUpListItemProps {
   followUp: SalesFollowUp;
   onComplete?: () => void;
   canComplete?: boolean;
+  completing?: boolean;
 }
 
 const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -22,7 +23,8 @@ const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 export const FollowUpListItem: React.FC<FollowUpListItemProps> = ({
   followUp,
   onComplete,
-  canComplete = false
+  canComplete = false,
+  completing = false
 }) => {
   const isDone = followUp.completedAt != null && followUp.completedAt !== "";
   const icon = TYPE_ICONS[followUp.type] ?? TYPE_ICONS.other;
@@ -47,21 +49,38 @@ export const FollowUpListItem: React.FC<FollowUpListItemProps> = ({
             <Text style={styles.type}>{formatFollowUpType(followUp.type)}</Text>
             <View style={[styles.statusPill, isDone ? styles.statusDone : styles.statusOpen]}>
               <Text style={[styles.statusText, isDone && styles.statusTextDone]}>
-                {isDone ? "Done" : "Scheduled"}
+                {isDone ? "Done" : "Open"}
               </Text>
             </View>
           </View>
-          <Text style={styles.due}>{formatLeadDateTime(followUp.dueAt)}</Text>
+          <Text style={styles.due}>
+            {isDone ? "Completed" : "Due"} · {formatLeadDateTime(followUp.dueAt)}
+          </Text>
           {followUp.notes ? <Text style={styles.notes}>{followUp.notes}</Text> : null}
           {followUp.assignedTo?.name ? (
             <Text style={styles.meta}>Assigned: {followUp.assignedTo.name}</Text>
           ) : null}
+          {!isDone && canComplete && onComplete ? (
+            <Pressable
+              onPress={onComplete}
+              disabled={completing}
+              style={({ pressed }) => [
+                styles.markDoneBtn,
+                pressed && styles.markDoneBtnPressed,
+                completing && styles.markDoneBtnDisabled
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Mark follow-up done"
+            >
+              {completing ? (
+                <ActivityIndicator size="small" color={theme.colors.primaryDark} />
+              ) : (
+                <Ionicons name="checkmark-circle" size={18} color={theme.colors.primaryDark} />
+              )}
+              <Text style={styles.markDoneText}>{completing ? "Saving..." : "Mark done"}</Text>
+            </Pressable>
+          ) : null}
         </View>
-        {!isDone && canComplete && onComplete ? (
-          <Pressable onPress={onComplete} style={styles.completeBtn}>
-            <Ionicons name="checkmark-circle" size={26} color={theme.colors.primary} />
-          </Pressable>
-        ) : null}
       </View>
     </AppCard>
   );
@@ -108,7 +127,8 @@ const styles = StyleSheet.create({
   type: {
     fontSize: 15,
     fontWeight: "700",
-    color: theme.colors.text
+    color: theme.colors.text,
+    flex: 1
   },
   statusPill: {
     borderRadius: 999,
@@ -116,7 +136,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3
   },
   statusOpen: {
-    backgroundColor: theme.colors.primaryLight
+    backgroundColor: "#FEF3C7"
   },
   statusDone: {
     backgroundColor: "#DCFCE7"
@@ -124,7 +144,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 10,
     fontWeight: "700",
-    color: theme.colors.primaryDark,
+    color: "#92400E",
     textTransform: "uppercase"
   },
   statusTextDone: {
@@ -146,7 +166,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.colors.textSecondary
   },
-  completeBtn: {
-    padding: theme.spacing(1)
+  markDoneBtn: {
+    marginTop: theme.spacing(2),
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2),
+    borderRadius: 999,
+    backgroundColor: theme.colors.primaryLight,
+    borderWidth: 1,
+    borderColor: `${theme.colors.primary}55`
+  },
+  markDoneBtnPressed: {
+    opacity: 0.85
+  },
+  markDoneBtnDisabled: {
+    opacity: 0.6
+  },
+  markDoneText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: theme.colors.primaryDark
   }
 });

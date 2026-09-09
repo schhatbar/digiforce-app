@@ -6,25 +6,24 @@ import { AppTextInput } from "@components/ui/AppTextInput";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { theme } from "@theme/theme";
 
-export type ClientLinkMode = "none" | "link" | "create";
+export type ClientLinkMode = "none" | "link";
 
 interface ClientPickerProps {
   mode: ClientLinkMode;
   onModeChange: (mode: ClientLinkMode) => void;
   linkedClientId: string | null;
   onLinkedClientChange: (id: string | null) => void;
-  createCompanyName: string;
-  onCreateCompanyNameChange: (value: string) => void;
   embedded?: boolean;
 }
 
+/**
+ * Optional link to an existing client. New clients are created at Order-Won, not on lead create.
+ */
 export const ClientPicker: React.FC<ClientPickerProps> = ({
   mode,
   onModeChange,
   linkedClientId,
   onLinkedClientChange,
-  createCompanyName,
-  onCreateCompanyNameChange,
   embedded = false
 }) => {
   const [search, setSearch] = useState("");
@@ -51,15 +50,21 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
   return (
     <View style={[styles.wrap, embedded && styles.wrapEmbedded]}>
       <Text style={styles.label}>Client link</Text>
+      <Text style={styles.help}>
+        Optional. New clients are created when the lead reaches Order-Won — not when you add the lead.
+      </Text>
       <View style={styles.modeRow}>
-        {(["none", "link", "create"] as ClientLinkMode[]).map(option => (
+        {(["none", "link"] as ClientLinkMode[]).map(option => (
           <Pressable
             key={option}
-            onPress={() => onModeChange(option)}
+            onPress={() => {
+              onModeChange(option);
+              if (option === "none") onLinkedClientChange(null);
+            }}
             style={[styles.modeChip, mode === option && styles.modeChipActive]}
           >
             <Text style={[styles.modeText, mode === option && styles.modeTextActive]}>
-              {option === "none" ? "None" : option === "link" ? "Link existing" : "Create minimal"}
+              {option === "none" ? "None" : "Link existing"}
             </Text>
           </Pressable>
         ))}
@@ -112,14 +117,6 @@ export const ClientPicker: React.FC<ClientPickerProps> = ({
           )}
         </View>
       ) : null}
-      {mode === "create" ? (
-        <AppTextInput
-          label="New client company name"
-          value={createCompanyName}
-          onChangeText={onCreateCompanyNameChange}
-          stacked
-        />
-      ) : null}
     </View>
   );
 };
@@ -135,6 +132,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "500",
     color: theme.colors.text,
+    marginBottom: theme.spacing(1)
+  },
+  help: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: theme.colors.textSecondary,
     marginBottom: theme.spacing(2)
   },
   modeRow: {

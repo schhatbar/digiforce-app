@@ -9,9 +9,15 @@ import { canRegisterRemotePush } from "@utils/pushNotificationEnv";
 function getNotificationLeadId(data: unknown): string | null {
   if (data == null || typeof data !== "object") return null;
   const record = data as Record<string, unknown>;
-  if (record.type !== "sales_lead_follow_up") return null;
   const leadId = record.leadId;
-  return leadId != null ? String(leadId) : null;
+  const id = leadId != null ? String(leadId) : null;
+  if (record.type === "lead_offer_pending") {
+    // Blocking overlay polls the pending offer; do not jump to lead detail.
+    return null;
+  }
+  if (record.type === "lead_offer_assigned" && id) return id;
+  if (record.type !== "sales_lead_follow_up") return null;
+  return id;
 }
 
 async function resolveExpoPushToken(

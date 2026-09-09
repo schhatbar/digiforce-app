@@ -6,7 +6,7 @@ import { FormFieldStack } from "@components/ui/FormFieldStack";
 import { LeadCityPicker, ReadonlyLocationFields } from "@components/sales/LeadCityPicker";
 import { LeadServicePicker } from "@components/sales/LeadServicePicker";
 import { MEETING_MODES } from "@config/salesLeadMeetingModes";
-import { BRIEF_SUMMARY_MIN_LENGTH } from "@utils/leadActivityValidation";
+import { BRIEF_SUMMARY_MIN_LENGTH, CALLING_FEEDBACK_MIN_LENGTH } from "@utils/leadActivityValidation";
 import { theme } from "@theme/theme";
 import type { LeadType, MeetingMode } from "@types/domain";
 
@@ -54,6 +54,7 @@ export const LeadActivityFieldsForm: React.FC<LeadActivityFieldsFormProps> = ({
   briefSummaryError
 }) => {
   const briefLength = value.briefSummary?.trim().length ?? 0;
+  const callingLength = value.callingFeedback?.trim().length ?? 0;
 
   if (leadType === "meeting") {
     return (
@@ -104,7 +105,7 @@ export const LeadActivityFieldsForm: React.FC<LeadActivityFieldsFormProps> = ({
         />
         <ReadonlyLocationFields state={value.state} country={value.country} />
         <AppTextInput
-          label={`Brief summary of discussion * (min ${BRIEF_SUMMARY_MIN_LENGTH} chars)`}
+          label={`Meeting feedback * (min ${BRIEF_SUMMARY_MIN_LENGTH} characters)`}
           value={value.briefSummary ?? ""}
           onChangeText={text => onChange({ briefSummary: text })}
           multiline
@@ -164,12 +165,20 @@ export const LeadActivityFieldsForm: React.FC<LeadActivityFieldsFormProps> = ({
       />
       <ReadonlyLocationFields state={value.state} country={value.country} />
       <AppTextInput
-        label="Calling feedback"
+        label={`Calling feedback * (min ${CALLING_FEEDBACK_MIN_LENGTH} characters)`}
         value={value.callingFeedback ?? ""}
         onChangeText={text => onChange({ callingFeedback: text })}
         multiline
         stacked
       />
+      <Text
+        style={[
+          styles.charCount,
+          callingLength > 0 && callingLength < CALLING_FEEDBACK_MIN_LENGTH ? styles.charCountWarn : null
+        ]}
+      >
+        {callingLength}/{CALLING_FEEDBACK_MIN_LENGTH} characters
+      </Text>
       <AppDatePicker
         label="Follow-up date"
         value={parseDate(value.followUpAt)}
