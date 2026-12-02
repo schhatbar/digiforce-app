@@ -17,11 +17,13 @@ import { AppButton } from "@components/ui/AppButton";
 import { AppCard } from "@components/ui/AppCard";
 import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
+import { ProposalShareLinkCard } from "@components/sales/ProposalShareLinkCard";
 import { ProposalStatusBadge } from "@components/sales/ProposalStatusBadge";
 import { ProposalTotalsCard } from "@components/sales/ProposalTotalsCard";
 import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { useNavigationBottomPadding } from "@hooks/useLayoutInsets";
 import { usePermissions } from "@hooks/usePermissions";
@@ -160,6 +162,8 @@ export const ProposalDetailScreen: React.FC = () => {
 
         {activeTab === "tracking" ? <TrackingTab data={data} /> : null}
 
+        <ProposalShareLinkCard proposal={data} />
+
         {showActions ? (
           <View style={styles.actionBar}>
             {canEditDraft ? (
@@ -244,10 +248,7 @@ function OverviewTab({
           ]}
         />
         {data.notes ? (
-          <View style={styles.notesBlock}>
-            <Text style={styles.notesLabel}>Internal notes</Text>
-            <Text style={styles.notesValue}>{data.notes}</Text>
-          </View>
+          <LabelValueRow label="Internal notes" value={data.notes} isLast />
         ) : null}
       </AppCard>
 
@@ -299,18 +300,14 @@ function TrackingTab({ data }: { data: ProposalDetail }) {
   const hasRejection = data.status === "Rejected" && data.rejectedAt;
   const hasDeliveries = data.deliveries.length > 0;
 
-  if (!hasAcceptance && !hasRejection && !hasDeliveries) {
-    return (
-      <View style={styles.tabBody}>
+  return (
+    <View style={styles.tabBody}>
+      {!hasAcceptance && !hasRejection && !hasDeliveries ? (
         <AppCard>
           <Text style={styles.muted}>No delivery or client response activity yet.</Text>
         </AppCard>
-      </View>
-    );
-  }
+      ) : null}
 
-  return (
-    <View style={styles.tabBody}>
       {hasDeliveries ? (
         <AppCard>
           <Text style={styles.sectionTitle}>Deliveries</Text>
@@ -435,12 +432,14 @@ function InfoGrid({ rows }: { rows: Array<{ label: string; value: unknown }> }) 
     return <Text style={styles.muted}>No details.</Text>;
   }
   return (
-    <View style={styles.infoGrid}>
-      {visible.map(row => (
-        <View key={row.label} style={styles.infoCell}>
-          <Text style={styles.infoLabel}>{row.label}</Text>
-          <Text style={styles.infoValue}>{displayText(row.value)}</Text>
-        </View>
+    <View>
+      {visible.map((row, index) => (
+        <LabelValueRow
+          key={row.label}
+          label={row.label}
+          value={displayText(row.value)}
+          isLast={index === visible.length - 1}
+        />
       ))}
     </View>
   );
@@ -500,45 +499,6 @@ const styles = StyleSheet.create({
   muted: {
     fontSize: 13,
     color: theme.colors.textSecondary
-  },
-  infoGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: theme.spacing(2)
-  },
-  infoCell: {
-    width: "47%",
-    minWidth: 140
-  },
-  infoLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.3
-  },
-  infoValue: {
-    marginTop: 4,
-    fontSize: 14,
-    color: theme.colors.text,
-    lineHeight: 20
-  },
-  notesBlock: {
-    marginTop: theme.spacing(2),
-    paddingTop: theme.spacing(2),
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border
-  },
-  notesLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    marginBottom: 4
-  },
-  notesValue: {
-    fontSize: 14,
-    color: theme.colors.text,
-    lineHeight: 20
   },
   leadLinkCard: {
     flexDirection: "row",

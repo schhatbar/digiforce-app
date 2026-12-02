@@ -18,6 +18,7 @@ import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenQueryState } from "@components/ui/ScreenQueryState";
 import { SimpleListRow } from "@components/ui/SimpleListRow";
 import { StatusChip } from "@components/ui/StatusChip";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
@@ -124,21 +125,31 @@ export const ReviewDetailScreen: React.FC = () => {
           />
 
           <AppCard>
-            {employeeName ? <DetailField label="Employee" value={employeeName} /> : null}
-            {managerName ? <DetailField label="Manager" value={managerName} /> : null}
+            {employeeName ? (
+              <LabelValueRow label="Employee" value={employeeName} />
+            ) : null}
+            {managerName ? (
+              <LabelValueRow label="Manager" value={managerName} />
+            ) : null}
             <View style={styles.statusRow}>
-              <DetailField label="State" value={state} />
+              <View style={styles.statusField}>
+                <LabelValueRow label="State" value={state} isLast />
+              </View>
               {state ? <StatusChip status={state} /> : null}
             </View>
-            {status ? <DetailField label="Status" value={status} /> : null}
+            {status ? <LabelValueRow label="Status" value={status} /> : null}
             {cycle.monthKey != null ? (
-              <DetailField label="Month" value={displayText(cycle.monthKey)} />
+              <LabelValueRow label="Month" value={displayText(cycle.monthKey)} />
             ) : null}
             {cycle.dueAt != null ? (
-              <DetailField label="Due" value={formatEventWhen(cycle.dueAt)} />
+              <LabelValueRow label="Due" value={formatEventWhen(cycle.dueAt)} />
             ) : null}
             {cycle.submittedAt != null ? (
-              <DetailField label="Submitted" value={formatEventWhen(cycle.submittedAt)} />
+              <LabelValueRow
+                label="Submitted"
+                value={formatEventWhen(cycle.submittedAt)}
+                isLast
+              />
             ) : null}
           </AppCard>
 
@@ -273,38 +284,19 @@ export const ReviewDetailScreen: React.FC = () => {
   );
 };
 
-function DetailField({ label, value }: { label: string; value?: string }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{displayText(value)}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     padding: theme.spacing(3)
-  },
-  field: {
-    marginBottom: theme.spacing(3)
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    textTransform: "uppercase",
-    marginBottom: theme.spacing(0.5)
-  },
-  fieldValue: {
-    fontSize: 16,
-    color: theme.colors.text
   },
   statusRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    gap: theme.spacing(2)
+    gap: theme.spacing(2),
+    marginBottom: theme.spacing(3)
+  },
+  statusField: {
+    flex: 1
   },
   itemRow: {
     marginBottom: theme.spacing(2),

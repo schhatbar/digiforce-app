@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { getApiErrorMessage } from "@api/client";
 import { listJobs } from "@api/jobsApi";
-import { FilterBar } from "@components/FilterBar";
 import { EntityListScreen } from "@components/ui/EntityListScreen";
+import { FilterSelectField } from "@components/ui/FilterSelectField";
+import { ListFilterButton } from "@components/ui/ListFilterButton";
+import { ListFilterSheet } from "@components/ui/ListFilterSheet";
 import type { RootStackParamList } from "@navigation/routes";
 
 const STATUS_OPTIONS = [
@@ -19,6 +20,8 @@ export const JobsListScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const { data = [], isLoading, isRefetching, isError, error, refetch } = useQuery({
     queryKey: ["jobs", search, statusFilter],
     queryFn: () =>
@@ -55,15 +58,34 @@ export const JobsListScreen: React.FC = () => {
       searchValue={search}
       onSearchChange={setSearch}
       searchPlaceholder="Search jobs..."
+      headerRight={
+        <ListFilterButton
+          activeCount={statusFilter ? 1 : 0}
+          onPress={() => {
+            setDraftStatus(statusFilter);
+            setFiltersOpen(true);
+          }}
+        />
+      }
       headerExtra={
-        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-          <FilterBar
+        <ListFilterSheet
+          visible={filtersOpen}
+          title="Filter jobs"
+          onClose={() => setFiltersOpen(false)}
+          onApply={() => {
+            setStatusFilter(draftStatus);
+            setFiltersOpen(false);
+          }}
+          onClear={() => setDraftStatus(null)}
+        >
+          <FilterSelectField
             label="Status"
+            allLabel="All statuses"
             options={STATUS_OPTIONS}
-            selectedId={statusFilter}
-            onSelect={setStatusFilter}
+            value={draftStatus}
+            onChange={setDraftStatus}
           />
-        </View>
+        </ListFilterSheet>
       }
     />
   );

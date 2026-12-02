@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRoute, RouteProp } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getClient,
@@ -9,19 +10,44 @@ import {
   updateFeedbackAction,
   type ClientFeedbackEntry
 } from "@api/clientsApi";
+import { createFollowUp, getClientHistory, uploadFollowUpAttachment } from "@api/salesApi";
 import { AppButton } from "@components/ui/AppButton";
 import { AppCard } from "@components/ui/AppCard";
 import { AppTextInput } from "@components/ui/AppTextInput";
+import { FormSelectField } from "@components/ui/FormSelectField";
 import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { ClientCredentialsSection } from "@components/clients/ClientCredentialsSection";
+import { ClientMeetingsPanel } from "@components/clients/ClientMeetingsPanel";
+import type { FollowUpFormSubmit } from "@components/sales/FollowUpForm";
+import { EntityHistoryTimeline } from "@components/history/EntityHistoryTimeline";
+import { ActivityHistoryFilters } from "@components/history/ActivityHistoryFilters";
+import { HISTORY_FOLLOW_UP_TYPE_FILTERS } from "@config/salesSpanco";
+import { CLIENT_STATUS_OPTIONS, isClientStatus } from "@constants/clientStatus";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
-import { displayText } from "@utils/displayValue";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
+import { followUpSubmitToCreateBody } from "@utils/followUpCreateBody";
+import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { theme } from "@theme/theme";
+import { useAppToast } from "@hooks/useAppToast";
+
+type ClientDetailTab = "details" | "meetings" | "history";
+
+const CLIENT_HISTORY_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "field_change", label: "Fields" },
+  ...HISTORY_FOLLOW_UP_TYPE_FILTERS,
+  { id: "follow_up", label: "Follow-ups" },
+  { id: "proposal", label: "Proposals" },
+  { id: "entitlement", label: "Package" },
+  { id: "task", label: "Tasks" },
+  { id: "from_lead", label: "From lead" }
+];
 
 function actionStatusColor(status?: string): string {
   switch (status) {
@@ -95,20 +121,27 @@ function FeedbackRow({
 
 export const ClientDetailScreen: React.FC = () => {
   const { clientId } = useRoute<RouteProp<RootStackParamList, "ClientDetail">>().params;
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const {
     canUpdateClients,
     canUpdateClientFeedback,
     canViewClientCredentials,
     canManageClientCredentials,
-    canRevealClientCredentials
+    canRevealClientCredentials,
+    canCreateFollowUp,
+    canManageFollowUps
   } = usePermissions();
 
+  const [activeTab, setActiveTab] = useState<ClientDetailTab>("details");
+  const [historyKind, setHistoryKind] = useState("all");
   const [companyName, setCompanyName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("Active");
+  const [fieldErrors, setFieldErrors] = useState<{ status?: string; companyName?: string }>({});
+  const toast = useAppToast();
 
   const { data, isLoading } = useQuery({
     queryKey: ["client", clientId],
@@ -120,13 +153,23 @@ export const ClientDetailScreen: React.FC = () => {
     queryFn: () => listClientFeedback(clientId)
   });
 
+  const { data: historyData, isLoading: historyLoading } = useQuery({
+    queryKey: ["client-history", clientId, historyKind],
+    queryFn: () =>
+      getClientHistory(clientId, {
+        limit: 100,
+        kind: historyKind && historyKind !== "all" ? historyKind : undefined
+      })
+  });
+
   useEffect(() => {
     if (data) {
       setCompanyName(data.companyName ?? "");
       setContactPerson(data.contactPerson ?? "");
       setPhone(data.phone ?? "");
       setEmail(data.email ?? "");
-      setStatus(data.status ?? "");
+      setStatus(isClientStatus(data.status) ? data.status : "Active");
+      setFieldErrors({});
     }
   }, [data]);
 
@@ -134,6 +177,8 @@ export const ClientDetailScreen: React.FC = () => {
     void queryClient.invalidateQueries({ queryKey: ["client", clientId] });
     void queryClient.invalidateQueries({ queryKey: ["client-feedback", clientId] });
     void queryClient.invalidateQueries({ queryKey: ["clients"] });
+    void queryClient.invalidateQueries({ queryKey: ["client-history", clientId] });
+    void queryClient.invalidateQueries({ queryKey: ["sales-follow-ups", "client", clientId] });
   };
 
   const saveMutation = useMutationFeedback({
@@ -150,6 +195,31 @@ export const ClientDetailScreen: React.FC = () => {
     onSuccess: invalidate
   });
 
+  const validateAndSave = () => {
+    const next: { status?: string; companyName?: string } = {};
+    if (!companyName.trim()) next.companyName = "Company name is required.";
+    if (!isClientStatus(status)) next.status = "Select a valid status.";
+    setFieldErrors(next);
+    const first = Object.values(next)[0];
+    if (first) {
+      toast.error(first);
+      return;
+    }
+    saveMutation.mutate(undefined);
+  };
+
+  const logMeetingMutation = useMutationFeedback({
+    mutationFn: async (payload: FollowUpFormSubmit) => {
+      const created = await createFollowUp(followUpSubmitToCreateBody(payload, { clientId }));
+      if (payload.file && created?.id) {
+        await uploadFollowUpAttachment(created.id, payload.file);
+      }
+    },
+    successMessage: "Meeting saved",
+    errorMessage: "Could not save meeting",
+    onSuccess: invalidate
+  });
+
   if (isLoading) {
     return (
       <ScreenLayout>
@@ -159,6 +229,7 @@ export const ClientDetailScreen: React.FC = () => {
   }
 
   const feedback = feedbackData?.feedback ?? [];
+  const historyItems = historyData?.items ?? [];
 
   return (
     <ScreenLayout variant="content">
@@ -170,13 +241,35 @@ export const ClientDetailScreen: React.FC = () => {
           subtitle={data?.contactPerson}
         />
 
-        <AppCard>
+        <View style={styles.tabsWrap}>
+          <SegmentedTabs
+            activeId={activeTab}
+            onChange={id => setActiveTab(id as ClientDetailTab)}
+            options={[
+              { id: "details", label: "Details" },
+              { id: "meetings", label: "Meetings" },
+              {
+                id: "history",
+                label: "Activity",
+                badge: historyItems.length || undefined
+              }
+            ]}
+          />
+        </View>
+
+        {activeTab === "details" ? (
+          <>
+            <AppCard>
           {canUpdateClients ? (
             <>
               <AppTextInput
                 label="Company name"
                 value={companyName}
-                onChangeText={setCompanyName}
+                onChangeText={text => {
+                  setCompanyName(text);
+                  setFieldErrors(prev => ({ ...prev, companyName: undefined }));
+                }}
+                error={fieldErrors.companyName}
               />
               <AppTextInput
                 label="Contact person"
@@ -185,23 +278,43 @@ export const ClientDetailScreen: React.FC = () => {
               />
               <AppTextInput label="Phone" value={phone} onChangeText={setPhone} />
               <AppTextInput label="Email" value={email} onChangeText={setEmail} />
-              <AppTextInput label="Status" value={status} onChangeText={setStatus} />
+              <FormSelectField
+                label="Status"
+                required
+                options={CLIENT_STATUS_OPTIONS}
+                value={status}
+                error={fieldErrors.status}
+                onChange={next => {
+                  setStatus(next);
+                  setFieldErrors(prev => ({ ...prev, status: undefined }));
+                }}
+                description="Draft, Active, Inactive, or On Hold"
+              />
               <AppButton
                 label="Save"
-                onPress={() => saveMutation.mutate(undefined)}
+                onPress={validateAndSave}
                 loading={saveMutation.isPending}
                 disabled={!companyName.trim()}
               />
             </>
           ) : (
             <>
-              <DetailField label="Email" value={data?.email} />
-              <DetailField label="Phone" value={data?.phone} />
-              <DetailField label="Status" value={data?.status} />
-              <DetailField label="Service" value={data?.serviceType} />
-              <DetailField
+              <LabelValueRow label="Company name" value={data?.companyName} />
+              <LabelValueRow label="Contact person" value={data?.contactPerson} />
+              <LabelValueRow
+                label="Phone"
+                value={data?.phone}
+                onValuePress={
+                  data?.phone ? () => openPhoneContactActions(String(data.phone)) : undefined
+                }
+              />
+              <LabelValueRow label="Email" value={data?.email} />
+              <LabelValueRow label="Status" value={data?.status} />
+              <LabelValueRow label="Service" value={data?.serviceType} />
+              <LabelValueRow
                 label="Feedback count"
                 value={data?.feedbackCount != null ? String(data.feedbackCount) : undefined}
+                isLast
               />
             </>
           )}
@@ -230,37 +343,61 @@ export const ClientDetailScreen: React.FC = () => {
             />
           ))
         )}
+          </>
+        ) : null}
+
+        {activeTab === "meetings" ? (
+          <ClientMeetingsPanel
+            clientId={clientId}
+            companyName={data?.companyName}
+            canManage={canCreateFollowUp}
+            canStartCompleteMeeting={canManageFollowUps}
+            isSubmitting={logMeetingMutation.isPending}
+            onSubmitMeeting={async payload => {
+              await logMeetingMutation.mutateAsync(payload);
+              setActiveTab("history");
+            }}
+            onMeetingUpdateSaved={() => setActiveTab("history")}
+            onOpenVisit={id => navigation.navigate("SalesVisitDetail", { visitId: id })}
+          />
+        ) : null}
+
+        {activeTab === "history" ? (
+          <AppCard>
+            <Text style={styles.sectionTitleActivity}>Activity</Text>
+            <Text style={styles.emptyText}>
+              Field edits, meeting updates, proposals, and package changes. Filter Call, Meeting,
+              Online meeting, or General to scan those entries.
+            </Text>
+            <ActivityHistoryFilters
+              filters={CLIENT_HISTORY_FILTERS}
+              value={historyKind}
+              onChange={setHistoryKind}
+            />
+            <EntityHistoryTimeline
+              items={historyItems}
+              isLoading={historyLoading}
+              emptyMessage="No activity for this filter yet. New edits and meetings will appear here."
+            />
+          </AppCard>
+        ) : null}
       </KeyboardAwareScrollView>
     </ScreenLayout>
   );
 };
 
-function DetailField({ label, value }: { label: string; value?: string | null | unknown }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{displayText(value)}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     padding: theme.spacing(3)
   },
-  field: {
+  tabsWrap: {
     marginBottom: theme.spacing(3)
   },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    textTransform: "uppercase",
-    marginBottom: theme.spacing(0.5)
-  },
-  fieldValue: {
+  sectionTitleActivity: {
     fontSize: 16,
-    color: theme.colors.text
+    fontWeight: "700",
+    color: theme.colors.text,
+    marginBottom: theme.spacing(1)
   },
   sectionTitle: {
     fontSize: 16,

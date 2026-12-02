@@ -87,9 +87,20 @@ function mapAssigneeOption(row: unknown): TaskAssigneeOption {
   };
 }
 
+export async function listTaskPeople(): Promise<TaskAssigneeOption[]> {
+  const response = await apiClient.get("/users/lookup", {
+    params: { excludeSuperadmin: "true" }
+  });
+  const data = unwrapApiData<{ users?: unknown[] }>(response.data);
+  return (data.users ?? [])
+    .map(mapAssigneeOption)
+    .filter(person => person.id && person.name && !/^super\s*admin$/i.test(person.name.trim()));
+}
+
 export async function listTasks(params?: {
   status?: string;
   assignee?: string;
+  owner?: string;
   scope?: TaskListScope;
   priority?: string;
   dueDateFrom?: string;

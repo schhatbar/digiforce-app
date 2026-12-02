@@ -12,6 +12,7 @@ import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView"
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
@@ -145,21 +146,27 @@ export const TaskDetailScreen: React.FC = () => {
         <ScreenHeader title={data.title} subtitle={data.priority} />
 
         <AppCard>
-          <DetailField label="Due date" value={data.dueDate} />
-          <DetailField label="Description" value={data.description} />
+          <LabelValueRow label="Due date" value={data.dueDate} />
+          <LabelValueRow label="Description" value={data.description} />
           {data.assigneeNames?.length ? (
-            <DetailField label="Assignees" value={data.assigneeNames.join(", ")} />
+            <LabelValueRow
+              label="Assignees"
+              value={data.assigneeNames.join(", ")}
+              isLast={!canUpdateTasks}
+            />
           ) : null}
-          <TaskStatusPicker
-            value={status}
-            onSelect={next => {
-              setStatus(next);
-              if (canUpdateTasks) {
+          {canUpdateTasks ? (
+            <TaskStatusPicker
+              value={status}
+              onSelect={next => {
+                setStatus(next);
                 updateMutation.mutate(next);
-              }
-            }}
-            disabled={!canUpdateTasks || updateMutation.isPending}
-          />
+              }}
+              disabled={updateMutation.isPending}
+            />
+          ) : (
+            <LabelValueRow label="Status" value={status} isLast />
+          )}
         </AppCard>
 
         {canCreateTimeLog ? (
@@ -192,33 +199,9 @@ export const TaskDetailScreen: React.FC = () => {
   );
 };
 
-function DetailField({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{value?.trim() ? value : "—"}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     padding: theme.spacing(3)
-  },
-  field: {
-    marginBottom: theme.spacing(3)
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    textTransform: "uppercase",
-    marginBottom: theme.spacing(0.5)
-  },
-  fieldValue: {
-    fontSize: 16,
-    color: theme.colors.text,
-    lineHeight: 22
   },
   sectionTitle: {
     fontSize: 16,

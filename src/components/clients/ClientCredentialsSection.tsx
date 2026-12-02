@@ -22,6 +22,7 @@ import {
 import { AppButton } from "@components/ui/AppButton";
 import { AppCard } from "@components/ui/AppCard";
 import { AppTextInput } from "@components/ui/AppTextInput";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { theme } from "@theme/theme";
@@ -190,11 +191,18 @@ export function ClientCredentialsSection({
         credentials.map(cred => (
           <AppCard key={cred.id} style={styles.card}>
             <Text style={styles.cardTitle}>{cred.platformLabel}</Text>
-            <Text style={styles.meta}>User: {cred.username || "—"}</Text>
-            <Text style={styles.meta}>
-              {cred.hasPassword ? "Password set" : "No password"}
-              {cred.passwordHint ? ` · hint ${cred.passwordHint}` : ""}
-            </Text>
+            <LabelValueRow label="Username" value={cred.username} />
+            <LabelValueRow
+              label="Password"
+              value={
+                cred.hasPassword
+                  ? cred.passwordHint
+                    ? `Set · hint ${cred.passwordHint}`
+                    : "Set"
+                  : "No password"
+              }
+              isLast
+            />
             {canReveal && cred.hasPassword ? (
               <AppButton
                 label="Reveal"

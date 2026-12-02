@@ -1,25 +1,30 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { formatProposalInr, listProposals } from "@api/proposalsApi";
 import { EntityListScreen } from "@components/ui/EntityListScreen";
+import { FilterSelectField } from "@components/ui/FilterSelectField";
+import { ListFilterButton } from "@components/ui/ListFilterButton";
+import { ListFilterSheet } from "@components/ui/ListFilterSheet";
 import { FloatingActionButton } from "@components/ui/FloatingActionButton";
 import { EmptyState } from "@components/ui/EmptyState";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { usePermissions } from "@hooks/usePermissions";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import type { RootStackParamList } from "@navigation/routes";
-import { theme } from "@theme/theme";
 
 type FilterMode = "all" | "standalone";
+
+const PROPOSAL_FILTERS = [{ id: "standalone", label: "Standalone" }];
 
 export const ProposalsListScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { canViewProposals, canCreateProposal } = usePermissions();
   const { fabBottom } = useLayoutInsets();
   const [filter, setFilter] = useState<FilterMode>("all");
+  const [draftFilter, setDraftFilter] = useState<FilterMode>("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const { data, isLoading, isRefetching, isError, refetch } = useQuery({
     queryKey: ["sales-proposals", filter],
@@ -66,19 +71,34 @@ export const ProposalsListScreen: React.FC = () => {
         onRefresh={() => void refetch()}
         onPressItem={id => navigation.navigate("ProposalDetail", { proposalId: id })}
         hasFab={canCreateProposal}
+        headerRight={
+          <ListFilterButton
+            activeCount={filter === "standalone" ? 1 : 0}
+            onPress={() => {
+              setDraftFilter(filter);
+              setFiltersOpen(true);
+            }}
+          />
+        }
         headerExtra={
-          <View style={styles.chips}>
-            <FilterChip
-              label="All proposals"
-              active={filter === "all"}
-              onPress={() => setFilter("all")}
+          <ListFilterSheet
+            visible={filtersOpen}
+            title="Filter proposals"
+            onClose={() => setFiltersOpen(false)}
+            onApply={() => {
+              setFilter(draftFilter);
+              setFiltersOpen(false);
+            }}
+            onClear={() => setDraftFilter("all")}
+          >
+            <FilterSelectField
+              label="Proposals"
+              allLabel="All proposals"
+              options={PROPOSAL_FILTERS}
+              value={draftFilter === "all" ? null : draftFilter}
+              onChange={id => setDraftFilter(id === "standalone" ? "standalone" : "all")}
             />
-            <FilterChip
-              label="Standalone"
-              active={filter === "standalone"}
-              onPress={() => setFilter("standalone")}
-            />
-          </View>
+          </ListFilterSheet>
         }
       />
       {canCreateProposal ? (
@@ -93,50 +113,3 @@ export const ProposalsListScreen: React.FC = () => {
   );
 };
 
-function FilterChip({
-  label,
-  active,
-  onPress
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      style={[styles.chip, active && styles.chipActive]}
-      onPress={onPress}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  chips: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: theme.spacing(3),
-    paddingTop: theme.spacing(2)
-  },
-  chip: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: theme.colors.surface
-  },
-  chipActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryLight
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: theme.colors.textSecondary
-  },
-  chipTextActive: {
-    color: theme.colors.primaryDark
-  }
-});

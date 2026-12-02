@@ -12,11 +12,31 @@ export interface HubMenuItem {
 
 export const SALES_HUB_ITEMS: HubMenuItem[] = [
   {
+    id: "booked-meeting-activity",
+    label: "Booked meeting activity",
+    permissions: ["sales.followUps.manage", "sales.leads.view", "sales.leads.manage", "sales.dashboard.view"],
+    icon: "calendar-outline",
+    route: "BookedMeetingDashboard"
+  },
+  {
     id: "sales-leads",
     label: "Leads (SPANCO)",
     permissions: ["sales.leads.view", "sales.leads.manage"],
     icon: "people-outline",
     route: "SalesLeadsList"
+  },
+  {
+    id: "sales-on-site-visits",
+    label: "On-site visits",
+    permissions: [
+      "sales.visits.view",
+      "sales.activity.viewAll",
+      "sales.leads.view",
+      "sales.leads.manage",
+      "sales.followUps.manage"
+    ],
+    icon: "map-outline",
+    route: "SalesOnSiteVisits"
   },
   {
     id: "sales-proposals",
@@ -175,6 +195,21 @@ export const WORK_HUB_ITEMS: HubMenuItem[] = [
     permission: "tasks.view",
     icon: "clipboard-outline",
     route: "TasksList"
+  },
+  {
+    id: "policies",
+    label: "Policies",
+    permissions: [
+      "policies.view",
+      "policies.create",
+      "policies.update",
+      "policies.replace",
+      "policies.opens.view",
+      "policies.delete",
+      "policies.manage"
+    ],
+    icon: "document-text-outline",
+    route: "PoliciesScreen"
   },
   {
     id: "timesheets",

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { AppTextInput } from "@components/ui/AppTextInput";
@@ -16,14 +16,11 @@ import {
   LeadActivityFieldsForm,
   type LeadActivityFieldsValue
 } from "@components/sales/LeadActivityFieldsForm";
-import { BookingBlockedBanner } from "@components/sales/BookingBlockedBanner";
-import { normalizeBookingStatus } from "@utils/bookingStatusUtils";
-import { createLead, getBookingStatus } from "@api/salesApi";
+import { createLead } from "@api/salesApi";
 import { LEAD_TYPES, DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
 import { MODULE_PALETTE } from "@config/dashboardPalette";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { useAppToast } from "@hooks/useAppToast";
-import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
 import type { LeadType, SpancoStage } from "@types/domain";
 import { validateMeetingActivityFields } from "@utils/leadActivityValidation";
@@ -36,7 +33,6 @@ const palette = MODULE_PALETTE.sales;
 export const CreateLeadScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
-  const { canManageLeads } = usePermissions();
 
   const [companyName, setCompanyName] = useState("");
   const [contactName, setContactName] = useState("");
@@ -50,19 +46,6 @@ export const CreateLeadScreen: React.FC = () => {
   const [activityFields, setActivityFields] = useState<LeadActivityFieldsValue>({});
 
   const toast = useAppToast();
-
-  const { data: bookingStatus } = useQuery({
-    queryKey: ["sales-leads-booking-status"],
-    queryFn: getBookingStatus,
-    enabled: canManageLeads
-  });
-
-  const bookingBannerItems = useMemo(() => {
-    if (!bookingStatus) return [];
-    return normalizeBookingStatus(bookingStatus, new Map()).actionableItems;
-  }, [bookingStatus]);
-
-  const bookingBlocked = bookingBannerItems.length > 0;
 
   const activityPayload = useMemo(
     () => ({
@@ -108,10 +91,6 @@ export const CreateLeadScreen: React.FC = () => {
   });
 
   const handleSubmit = () => {
-    if (bookingBlocked) {
-      toast.error("Update overdue follow-up dates before creating a new lead.");
-      return;
-    }
     if (clientMode === "link") {
       if (!linkedClientId) {
         toast.error("Select an existing client to link, or choose None");
@@ -154,15 +133,6 @@ export const CreateLeadScreen: React.FC = () => {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        {bookingBannerItems.length > 0 ? (
-          <View style={styles.bannerWrap}>
-            <BookingBlockedBanner
-              items={bookingBannerItems}
-              onOpenLead={leadId => navigation.navigate("LeadDetail", { leadId })}
-            />
-          </View>
-        ) : null}
-
         <AppCard style={[styles.hero, { borderColor: `${palette.primary}33` }]}>
           <View style={styles.heroRow}>
             <View style={[styles.heroIcon, { backgroundColor: palette.light }]}>
@@ -300,7 +270,6 @@ export const CreateLeadScreen: React.FC = () => {
             label={createMutation.isPending ? "Creating lead..." : "Create lead"}
             onPress={handleSubmit}
             loading={createMutation.isPending}
-            disabled={bookingBlocked}
           />
           <Text style={styles.footerHint}>
             Required: company name, phone
@@ -319,9 +288,6 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: theme.spacing(3)
-  },
-  bannerWrap: {
-    marginBottom: theme.spacing(3)
   },
   hero: {
     marginBottom: theme.spacing(3),

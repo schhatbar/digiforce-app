@@ -4,7 +4,9 @@ import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { getClientFeedbackDashboard, type ClientFeedbackRow } from "@api/clientFeedbackApi";
-import { FilterBar } from "@components/FilterBar";
+import { FilterSelectField } from "@components/ui/FilterSelectField";
+import { ListFilterButton } from "@components/ui/ListFilterButton";
+import { ListFilterSheet } from "@components/ui/ListFilterSheet";
 import { KpiCard } from "@components/dashboard/KpiCard";
 import { DashboardSection } from "@components/dashboard/DashboardSection";
 import { DashboardHero } from "@components/dashboard/DashboardHero";
@@ -31,6 +33,8 @@ const palette = MODULE_PALETTE.feedback;
 export const ClientFeedbackDashboardScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<ClientFeedbackRow[]>([]);
 
@@ -108,7 +112,38 @@ export const ClientFeedbackDashboardScreen: React.FC = () => {
   return (
     <ScreenLayout>
       <ScreenScrollView contentContainerStyle={dashboardLayout.contentPadded}>
-        <ScreenHeader title="Client Feedback" subtitle="Action dashboard" icon="chatbubble-ellipses-outline" />
+        <ScreenHeader
+          title="Client Feedback"
+          subtitle="Action dashboard"
+          icon="chatbubble-ellipses-outline"
+          right={
+            <ListFilterButton
+              activeCount={actionStatus ? 1 : 0}
+              onPress={() => {
+                setDraftStatus(actionStatus);
+                setFiltersOpen(true);
+              }}
+            />
+          }
+        />
+        <ListFilterSheet
+          visible={filtersOpen}
+          title="Filter feedback"
+          onClose={() => setFiltersOpen(false)}
+          onApply={() => {
+            setActionStatus(draftStatus);
+            setFiltersOpen(false);
+          }}
+          onClear={() => setDraftStatus(null)}
+        >
+          <FilterSelectField
+            label="Action status"
+            allLabel="All statuses"
+            options={ACTION_STATUS_OPTIONS}
+            value={draftStatus}
+            onChange={setDraftStatus}
+          />
+        </ListFilterSheet>
 
         <DashboardHero
           icon="chatbubbles"
@@ -134,13 +169,6 @@ export const ClientFeedbackDashboardScreen: React.FC = () => {
             />
           ))}
         </View>
-
-        <FilterBar
-          options={ACTION_STATUS_OPTIONS}
-          selectedId={actionStatus}
-          onSelect={setActionStatus}
-          label="Action status"
-        />
 
         <DashboardSection title="Recent feedback" accentColor={palette.primary}>
           {items.map(row => (

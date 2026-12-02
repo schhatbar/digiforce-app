@@ -17,6 +17,7 @@ import { KeyboardAwareScrollView } from "@components/ui/KeyboardAwareScrollView"
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
 import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
@@ -36,15 +37,6 @@ function formatScheduledAt(value?: string): string {
     hour: "2-digit",
     minute: "2-digit"
   });
-}
-
-function DetailField({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{value?.trim() ? value : "—"}</Text>
-    </View>
-  );
 }
 
 export const InterviewDetailScreen: React.FC = () => {
@@ -162,15 +154,21 @@ export const InterviewDetailScreen: React.FC = () => {
         <ScreenHeader title="Interview" subtitle={data.candidateName} icon="people-outline" />
 
         <AppCard>
-          <DetailField label="Job" value={data.jobTitle} />
-          <DetailField label="Type" value={data.type} />
-          <DetailField label="Status" value={data.status} />
-          <DetailField label="Scheduled" value={scheduledLabel} />
-          <DetailField label="Duration" value={data.duration != null ? `${data.duration} min` : undefined} />
-          <DetailField label="Round" value={data.round != null ? String(data.round) : undefined} />
-          <DetailField label="Location" value={data.location} />
-          <DetailField label="Meeting link" value={data.meetingLink} />
-          <DetailField label="Notes" value={data.notes} />
+          <LabelValueRow label="Job" value={data.jobTitle} />
+          <LabelValueRow label="Type" value={data.type} />
+          <LabelValueRow label="Status" value={data.status} />
+          <LabelValueRow label="Scheduled" value={scheduledLabel} />
+          <LabelValueRow
+            label="Duration"
+            value={data.duration != null ? `${data.duration} min` : undefined}
+          />
+          <LabelValueRow
+            label="Round"
+            value={data.round != null ? String(data.round) : undefined}
+          />
+          <LabelValueRow label="Location" value={data.location} />
+          <LabelValueRow label="Meeting link" value={data.meetingLink} />
+          <LabelValueRow label="Notes" value={data.notes} isLast />
         </AppCard>
 
         {(canCancel || canComplete || canFeedback) && (
@@ -268,20 +266,12 @@ const styles = StyleSheet.create({
   content: {
     padding: theme.spacing(3)
   },
-  field: {
-    marginBottom: theme.spacing(3)
-  },
   fieldLabel: {
     fontSize: 12,
     fontWeight: "700",
     color: theme.colors.textSecondary,
     textTransform: "uppercase",
     marginBottom: theme.spacing(0.5)
-  },
-  fieldValue: {
-    fontSize: 16,
-    color: theme.colors.text,
-    lineHeight: 22
   },
   actionsCard: {
     marginTop: theme.spacing(3),

@@ -4,10 +4,12 @@ import type {
   SalesFollowUp,
   SalesLead,
   SalesUserRef,
-  SpancoStage
+  SpancoStage,
+  VisitStatus
 } from "@types/domain";
 import { SPANCO_STAGES } from "@config/salesSpanco";
 import { resolveLeadType } from "@config/salesLeadTypes";
+import { normalizeMeetingPurpose } from "@constants/salesMeetingPurpose";
 
 type RawUserRef = {
   _id?: string;
@@ -40,6 +42,8 @@ type RawLead = {
   callingFeedback?: string;
   meetingAt?: string | null;
   followUpAt?: string | null;
+  bookedMeetingOverdueAt?: string | null;
+  overdueBookedMeeting?: unknown;
   firstCallAt?: string | null;
   createdFromTimestamp?: string | null;
   companyWebsite?: string;
@@ -57,17 +61,42 @@ type RawLead = {
 type RawFollowUp = {
   _id?: string;
   id?: string;
-  leadId?: string | null;
-  clientId?: string | null;
+  leadId?: string | { _id?: string } | null;
+  clientId?: string | { _id?: string } | null;
   type?: string;
   dueAt?: string | null;
+  tbroAt?: string | null;
   notes?: string;
   outcome?: string;
   completedAt?: string | null;
   assignedToUserId?: RawUserRef | string | null;
   createdBy?: RawUserRef | string | null;
   createdAt?: string;
+  visitStatus?: string | null;
+  meetingStartedAt?: string | null;
+  meetingCompletedAt?: string | null;
+  startAddress?: string;
+  endAddress?: string;
+  startLatitude?: number | null;
+  startLongitude?: number | null;
+  endLatitude?: number | null;
+  endLongitude?: number | null;
+  endDistanceMeters?: number | null;
+  startDistanceFromOfficeMeters?: number | null;
+    meetingPurpose?: string | null;
+    isBookedMeeting?: boolean | null;
+    manualCompleteAllowedAt?: string | null;
+    completeMode?: string | null;
 };
+
+function mapOverdueBookedMeeting(raw: RawFollowUp | null | undefined): SalesFollowUp | null {
+  if (raw == null || typeof raw !== "object") return null;
+  try {
+    return mapApiFollowUp(raw);
+  } catch {
+    return null;
+  }
+}
 
 function mapUserRef(raw: RawUserRef | string | null | undefined): SalesUserRef | null {
   if (raw == null) return null;
@@ -162,6 +191,10 @@ export function mapApiLead(raw: RawLead): SalesLead {
     callingFeedback: raw.callingFeedback ?? "",
     meetingAt: normalizeApiDate(raw.meetingAt),
     followUpAt: normalizeApiDate(raw.followUpAt),
+    bookedMeetingOverdueAt: normalizeApiDate(raw.bookedMeetingOverdueAt),
+    overdueBookedMeeting: mapOverdueBookedMeeting(
+      raw.overdueBookedMeeting as RawFollowUp | null | undefined
+    ),
     firstCallAt: normalizeApiDate(raw.firstCallAt),
     createdFromTimestamp: raw.createdFromTimestamp ?? null,
     companyWebsite: raw.companyWebsite ?? "",
@@ -180,6 +213,13 @@ export function mapApiLead(raw: RawLead): SalesLead {
   };
 }
 
+function refId(raw: string | { _id?: string; id?: string } | null | undefined): string | null {
+  if (raw == null) return null;
+  if (typeof raw === "string") return raw;
+  const id = raw._id ?? raw.id;
+  return id != null ? String(id) : null;
+}
+
 export function mapApiFollowUp(raw: RawFollowUp): SalesFollowUp {
   const id = raw._id ?? raw.id;
   if (!id) {
@@ -188,16 +228,32 @@ export function mapApiFollowUp(raw: RawFollowUp): SalesFollowUp {
 
   return {
     id: String(id),
-    leadId: raw.leadId ?? null,
-    clientId: raw.clientId ?? null,
+    leadId: refId(raw.leadId),
+    clientId: refId(raw.clientId),
     type: (raw.type ?? "other") as SalesFollowUp["type"],
     dueAt: raw.dueAt ?? null,
+    tbroAt: raw.tbroAt ?? null,
     notes: raw.notes ?? "",
     outcome: (raw.outcome ?? "scheduled") as SalesFollowUp["outcome"],
     completedAt: raw.completedAt ?? null,
     assignedTo: mapUserRef(raw.assignedToUserId),
     createdBy: mapUserRef(raw.createdBy),
-    createdAt: raw.createdAt
+    createdAt: raw.createdAt,
+    visitStatus: (raw.visitStatus as VisitStatus | null) ?? null,
+    meetingStartedAt: raw.meetingStartedAt ?? null,
+    meetingCompletedAt: raw.meetingCompletedAt ?? null,
+    startAddress: raw.startAddress ?? "",
+    endAddress: raw.endAddress ?? "",
+    startLatitude: raw.startLatitude ?? null,
+    startLongitude: raw.startLongitude ?? null,
+    endLatitude: raw.endLatitude ?? null,
+    endLongitude: raw.endLongitude ?? null,
+    endDistanceMeters: raw.endDistanceMeters ?? null,
+    startDistanceFromOfficeMeters: raw.startDistanceFromOfficeMeters ?? null,
+    meetingPurpose: normalizeMeetingPurpose(raw.meetingPurpose) ?? raw.meetingPurpose ?? null,
+    isBookedMeeting: Boolean(raw.isBookedMeeting),
+    manualCompleteAllowedAt: normalizeApiDate(raw.manualCompleteAllowedAt),
+    completeMode: raw.completeMode === "manual" || raw.completeMode === "gps" ? raw.completeMode : null
   };
 }
 

@@ -8,7 +8,7 @@ import {
   TextInput,
   View
 } from "react-native";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { LeadListItem } from "@components/sales/LeadListItem";
 import { LeadStageCountsBar } from "@components/sales/LeadStageCountsBar";
@@ -37,13 +37,15 @@ import {
   type LeadListTab
 } from "@utils/leadScheduleBucket";
 import { normalizeBookingStatus } from "@utils/bookingStatusUtils";
+import { ListFilterButton } from "@components/ui/ListFilterButton";
 import { theme } from "@theme/theme";
 
 const PAGE_SIZE = 20;
 
 export const SalesLeadsListScreen: React.FC = () => {
   const rootNavigation = useRootStackNavigation();
-  const { canViewLeads, canManageLeads } = usePermissions();
+  const queryClient = useQueryClient();
+  const { canViewLeads, canManageLeads, canManageFollowUps } = usePermissions();
   const { fabBottom } = useLayoutInsets();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -180,6 +182,19 @@ export const SalesLeadsListScreen: React.FC = () => {
     return normalizeBookingStatus(bookingStatus, new Map()).actionableItems;
   }, [bookingStatus]);
 
+  const overdueListHeader = useMemo(() => {
+    if (!canManageLeads || bookingBannerItems.length === 0) return null;
+    return (
+      <BookingBlockedBanner
+        items={bookingBannerItems}
+        variant="clearHint"
+        embedded
+        onOpenLead={leadId => rootNavigation.navigate("LeadDetail", { leadId })}
+        onOpenClient={clientId => rootNavigation.navigate("ClientDetail", { clientId })}
+      />
+    );
+  }, [bookingBannerItems, canManageLeads, rootNavigation]);
+
   const stageCounts = useMemo(() => {
     const counts = Object.fromEntries(SPANCO_STAGES.map(stage => [stage, 0])) as Record<
       SpancoStage,
@@ -227,10 +242,20 @@ export const SalesLeadsListScreen: React.FC = () => {
           scheduleFollowUpAt={getEffectiveFollowUpAt(item, supplementalDueByLeadId)}
           onPress={() => goToDetail(item.id)}
           onCityPress={handleCityFilter}
+          canStartOverdueMeeting={canManageFollowUps}
+          onOverdueMeetingChanged={() => {
+            void refetch();
+            void queryClient.invalidateQueries({ queryKey: ["sales-leads-booking-status"] });
+          }}
+          onOverdueMeetingCompleted={() => {
+            void refetch();
+            void queryClient.invalidateQueries({ queryKey: ["sales-leads-booking-status"] });
+            goToDetail(item.id);
+          }}
         />
       </View>
     ),
-    [goToDetail, handleCityFilter, listTab, supplementalDueByLeadId]
+    [canManageFollowUps, goToDetail, handleCityFilter, listTab, queryClient, refetch, supplementalDueByLeadId]
   );
 
   const listFooter = useMemo(() => {
@@ -257,8 +282,8 @@ export const SalesLeadsListScreen: React.FC = () => {
     if (listTab === "overdue") {
       return (
         <EmptyState
-          title="No overdue follow-ups"
-          message="All follow-up dates are today or in the future."
+          title="No overdue booked meetings"
+          message="Open Book a meeting rows that are past due show here until you log an update or Complete meeting in DigiForce."
         />
       );
     }
@@ -318,6 +343,12 @@ export const SalesLeadsListScreen: React.FC = () => {
           title="SPANCO Pipeline"
           subtitle={`${openCount} open lead${openCount === 1 ? "" : "s"}`}
           icon="trending-up-outline"
+          right={
+            <ListFilterButton
+              activeCount={activeFilterCount}
+              onPress={() => setFiltersOpen(true)}
+            />
+          }
         >
           <LeadStageCountsBar
             counts={stageCounts}
@@ -340,25 +371,6 @@ export const SalesLeadsListScreen: React.FC = () => {
             returnKeyType="search"
             blurOnSubmit={false}
           />
-          <Pressable
-            style={[styles.filterBtn, activeFilterCount > 0 && styles.filterBtnActive]}
-            onPress={() => setFiltersOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Open filters"
-          >
-            <Ionicons
-              name="options-outline"
-              size={20}
-              color={
-                activeFilterCount > 0 ? theme.colors.primaryDark : theme.colors.textSecondary
-              }
-            />
-            {activeFilterCount > 0 ? (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-              </View>
-            ) : null}
-          </Pressable>
         </View>
 
         {filters.stage ? (
@@ -395,14 +407,6 @@ export const SalesLeadsListScreen: React.FC = () => {
           cityOptions={cityOptions}
         />
 
-        {canManageLeads && bookingBannerItems.length > 0 ? (
-          <BookingBlockedBanner
-            items={bookingBannerItems}
-            variant="clearHint"
-            onOpenLead={leadId => rootNavigation.navigate("LeadDetail", { leadId })}
-          />
-        ) : null}
-
         <View style={styles.tabsWrap}>
           <SegmentedTabs
             activeId={listTab}
@@ -426,6 +430,7 @@ export const SalesLeadsListScreen: React.FC = () => {
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.4}
           ListFooterComponent={listFooter}
+          ListHeaderComponent={overdueListHeader}
           refreshControl={
             <RefreshControl
               refreshing={isManualRefresh}
@@ -475,37 +480,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: theme.colors.text,
     paddingVertical: 0
-  },
-  filterBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.background
-  },
-  filterBtnActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryLight
-  },
-  filterBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: theme.colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4
-  },
-  filterBadgeText: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#FFFFFF"
   },
   stageFilterBanner: {
     flexDirection: "row",

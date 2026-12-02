@@ -28,15 +28,30 @@ export const FOLLOW_UP_TYPES = [
   { value: "other" as const, label: "General" }
 ];
 
+const EXTRA_TYPE_LABELS: Record<string, string> = {
+  feedback: "Feedback",
+  tbro: "TBRO"
+};
+
 export function formatFollowUpType(type: string | null | undefined): string {
   const found = FOLLOW_UP_TYPES.find(x => x.value === type);
-  return found?.label ?? "General";
+  if (found) return found.label;
+  if (type && EXTRA_TYPE_LABELS[type]) return EXTRA_TYPE_LABELS[type];
+  return "General";
 }
 
-/** Field / heading label for the update written against a follow-up, e.g. "Meeting update". */
-export function followUpUpdateLabel(type: string | null | undefined): string {
-  return `${formatFollowUpType(type)} update`;
+/** Field label for the free-text activity notes (always "Description"). */
+export function followUpUpdateLabel(_type?: string | null): string {
+  return "Description";
 }
+
+export const HISTORY_FOLLOW_UP_TYPE_FILTERS = [
+  ...FOLLOW_UP_TYPES.map(t => ({
+    id: t.value,
+    label: t.label
+  })),
+  { id: "tbro", label: "TBRO" }
+];
 
 export function formatLeadDateTime(value: string | null | undefined): string {
   if (value == null || value === "") return "—";

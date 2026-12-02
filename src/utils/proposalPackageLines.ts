@@ -1,12 +1,15 @@
 import type { ProposalPackageLine } from "@api/proposalsApi";
 import type { EditableProposalAddonLine } from "@utils/proposalAddonLines";
 import { sumIncludedAddons } from "@utils/proposalAddonLines";
+import { roundProposalMoney } from "@utils/proposalMoney";
 import {
   DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY,
-  getBillingFrequencyMonthMultiplier,
+  getEffectiveBillingFrequencyMonthMultiplier,
   normalizeClientBillingFrequency,
   type ClientServiceBillingFrequency
 } from "@constants/clientServiceBilling";
+
+export { formatInr, roundProposalMoney } from "@utils/proposalMoney";
 
 export interface EditableProposalServiceLine {
   serviceId: string;
@@ -69,9 +72,9 @@ export function computeEditableLineTotal(line: EditableProposalPackageLine | nul
     line.priceMode === "bundle"
       ? Number(line.packagePrice) || 0
       : sumIncludedServices(line.services);
-  const mult = getBillingFrequencyMonthMultiplier(
-    normalizeClientBillingFrequency(line.billingFrequency)
-  );
+  const mult = getEffectiveBillingFrequencyMonthMultiplier({
+    billingFrequency: line.billingFrequency
+  });
   return roundProposalMoney(monthly * mult);
 }
 
@@ -80,10 +83,6 @@ export function computeEditableProposalTotal(lines: EditableProposalPackageLine[
 }
 
 export const PROPOSAL_GST_RATE = 18;
-
-export function roundProposalMoney(value: number): number {
-  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
-}
 
 export function computeProposalTotalsFromSubtotal(
   subtotal: number,
@@ -338,14 +337,10 @@ export function getSavedPackageLineTotal(line: {
             quantity: Number(s?.quantity ?? 1)
           }))
         );
-  const mult = getBillingFrequencyMonthMultiplier(
-    normalizeClientBillingFrequency(line?.billingFrequency)
-  );
+  const mult = getEffectiveBillingFrequencyMonthMultiplier({
+    billingFrequency: line?.billingFrequency
+  });
   return roundProposalMoney(monthly * mult);
-}
-
-export function formatInr(amount: number): string {
-  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 }
 
 export function termsToMultiline(terms: string[]): string {

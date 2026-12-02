@@ -1,5 +1,14 @@
 import { apiClient } from "./client";
-import type { FollowUpType, LeadType, MeetingMode, SalesFollowUp, SalesLead, SpancoStage } from "@types/domain";
+import type {
+  FollowUpType,
+  LeadType,
+  MeetingMode,
+  SalesFollowUp,
+  SalesLead,
+  SalesVisit,
+  SalesVisitTrailPoint,
+  SpancoStage
+} from "@types/domain";
 import { unwrapApiData } from "@utils/apiResponse";
 import { mapApiFollowUp, mapApiLead } from "@utils/mapSales";
 
@@ -195,9 +204,11 @@ export async function getBookingStatus(): Promise<LeadBookingStatus> {
           return {
             id: String(r.id ?? ""),
             leadId: r.leadId != null ? String(r.leadId) : null,
+            clientId: r.clientId != null ? String(r.clientId) : null,
             dueAt: r.dueAt != null ? String(r.dueAt) : null,
             companyName: r.companyName != null ? String(r.companyName) : null,
-            leadFollowUpAt: r.leadFollowUpAt != null ? String(r.leadFollowUpAt) : null
+            leadFollowUpAt: r.leadFollowUpAt != null ? String(r.leadFollowUpAt) : null,
+            isBookedMeeting: Boolean(r.isBookedMeeting)
           };
         })
       : []
@@ -292,9 +303,11 @@ export interface LeadBookingOverdueLead {
 export interface LeadBookingOverdueFollowUp {
   id: string;
   leadId?: string | null;
+  clientId?: string | null;
   dueAt?: string | null;
   companyName?: string | null;
   leadFollowUpAt?: string | null;
+  isBookedMeeting?: boolean;
 }
 
 export interface LeadBookingStatus {
@@ -370,8 +383,17 @@ export interface HistoryFeedItem {
   proposal?: HistoryProposalSnapshot | null;
   followUp?: {
     id?: string;
+    type?: string;
     notes?: string;
+    dueAt?: string | null;
+    tbroAt?: string | null;
+    isBookedMeeting?: boolean;
     completedAt?: string | null;
+    visitStatus?: string;
+    startAddress?: string;
+    endAddress?: string;
+    endDistanceMeters?: number | null;
+    attachments?: { id: string; fileName: string }[];
   } | null;
 }
 
@@ -380,6 +402,18 @@ export async function getLeadHistory(
   params?: { limit?: number; skip?: number }
 ): Promise<{ items: HistoryFeedItem[]; total: number }> {
   const response = await apiClient.get(`/sales/leads/${leadId}/history`, { params });
+  const data = unwrapApiData<{ items?: HistoryFeedItem[]; total?: number }>(response.data);
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    total: Number(data.total) || 0
+  };
+}
+
+export async function getClientHistory(
+  clientId: string,
+  params?: { limit?: number; skip?: number; kind?: string }
+): Promise<{ items: HistoryFeedItem[]; total: number }> {
+  const response = await apiClient.get(`/clients/${clientId}/history`, { params });
   const data = unwrapApiData<{ items?: HistoryFeedItem[]; total?: number }>(response.data);
   return {
     items: Array.isArray(data.items) ? data.items : [],
@@ -407,8 +441,11 @@ export async function convertLead(
   };
 }
 
-export async function listFollowUps(leadId: string): Promise<SalesFollowUp[]> {
-  const response = await apiClient.get("/sales/follow-ups", { params: { leadId } });
+export async function listFollowUps(params: {
+  leadId?: string;
+  clientId?: string;
+}): Promise<SalesFollowUp[]> {
+  const response = await apiClient.get("/sales/follow-ups", { params });
   const data = unwrapApiData<{ followUps: unknown[] }>(response.data);
   return (data.followUps ?? []).map(row =>
     mapApiFollowUp(row as Parameters<typeof mapApiFollowUp>[0])
@@ -416,16 +453,51 @@ export async function listFollowUps(leadId: string): Promise<SalesFollowUp[]> {
 }
 
 export interface CreateFollowUpInput {
-  leadId: string;
+  leadId?: string;
+  clientId?: string;
   type: FollowUpType;
   dueAt?: string;
+  tbroAt?: string;
   notes?: string;
+  meetingPurpose?: string;
+  callResult?: string;
+  bookedMeeting?: boolean;
 }
 
 export async function createFollowUp(body: CreateFollowUpInput): Promise<SalesFollowUp> {
   const response = await apiClient.post("/sales/follow-ups", body);
   const data = unwrapApiData<{ followUp: unknown }>(response.data);
   return mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0]);
+}
+
+export async function uploadFollowUpAttachment(
+  followUpId: string,
+  file: { uri: string; name: string; type: string },
+  options?: { kind?: "document" | "client_selfie" }
+): Promise<void> {
+  const form = new FormData();
+  form.append("file", {
+    uri: file.uri,
+    name: file.name,
+    type: file.type
+  } as unknown as Blob);
+  if (options?.kind) {
+    form.append("kind", options.kind);
+  }
+  await apiClient.post(`/sales/follow-ups/${followUpId}/attachments`, form, {
+    timeout: 60000
+  });
+}
+
+export async function downloadFollowUpAttachment(
+  followUpId: string,
+  attachmentId: string
+): Promise<{ url: string; fileName?: string }> {
+  const response = await apiClient.get(
+    `/sales/follow-ups/${followUpId}/attachments/${attachmentId}/download`
+  );
+  const data = unwrapApiData<{ url?: string; fileName?: string }>(response.data);
+  return { url: data.url || "", fileName: data.fileName };
 }
 
 export async function completeFollowUp(
@@ -435,6 +507,147 @@ export async function completeFollowUp(
   const response = await apiClient.patch(`/sales/follow-ups/${followUpId}/complete`, body ?? {});
   const data = unwrapApiData<{ followUp: unknown }>(response.data);
   return mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0]);
+}
+
+export type MeetingGpsBody = {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+  capturedAt: string;
+  notes?: string;
+};
+
+export type CompleteMeetingBody = Partial<MeetingGpsBody> & {
+  manual?: boolean;
+  notes?: string;
+  endAddress?: string;
+};
+
+export async function startFollowUpMeeting(
+  followUpId: string,
+  gps: MeetingGpsBody
+): Promise<SalesFollowUp> {
+  const response = await apiClient.post(`/sales/follow-ups/${followUpId}/start-meeting`, gps);
+  const data = unwrapApiData<{ followUp: unknown }>(response.data);
+  return mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0]);
+}
+
+export async function pingFollowUpMeetingLocation(
+  followUpId: string,
+  points: MeetingGpsBody[]
+): Promise<SalesFollowUp | null> {
+  const response = await apiClient.post(`/sales/follow-ups/${followUpId}/location-pings`, { points });
+  const data = unwrapApiData<{ followUp?: unknown }>(response.data);
+  return data.followUp
+    ? mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0])
+    : null;
+}
+
+export async function completeFollowUpMeeting(
+  followUpId: string,
+  body: CompleteMeetingBody
+): Promise<SalesFollowUp> {
+  const response = await apiClient.post(`/sales/follow-ups/${followUpId}/complete-meeting`, body);
+  const data = unwrapApiData<{ followUp: unknown }>(response.data);
+  return mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0]);
+}
+
+export async function allowFollowUpManualComplete(followUpId: string): Promise<SalesFollowUp> {
+  const response = await apiClient.post(`/sales/follow-ups/${followUpId}/allow-manual-complete`);
+  const data = unwrapApiData<{ followUp: unknown }>(response.data);
+  return mapApiFollowUp(data.followUp as Parameters<typeof mapApiFollowUp>[0]);
+}
+
+function mapApiVisit(raw: Record<string, unknown>): SalesVisit {
+  const trailRaw = Array.isArray(raw.trail) ? raw.trail : [];
+  const trail: SalesVisitTrailPoint[] = trailRaw.map(item => {
+    const p = item as Record<string, unknown>;
+    return {
+      latitude: Number(p.latitude),
+      longitude: Number(p.longitude),
+      accuracyMeters: p.accuracyMeters != null ? Number(p.accuracyMeters) : null,
+      capturedAt: p.capturedAt != null ? String(p.capturedAt) : undefined
+    };
+  });
+  const assigned = raw.assignedTo as Record<string, unknown> | null | undefined;
+  const lead = raw.lead as Record<string, unknown> | null | undefined;
+  const client = raw.client as Record<string, unknown> | null | undefined;
+  return {
+    id: String(raw.id ?? raw._id ?? ""),
+    type: raw.type as SalesVisit["type"],
+    visitStatus: raw.visitStatus as SalesVisit["visitStatus"],
+    visitStatusLabel: raw.visitStatusLabel != null ? String(raw.visitStatusLabel) : undefined,
+    notes: raw.notes != null ? String(raw.notes) : "",
+    partyName: raw.partyName != null ? String(raw.partyName) : undefined,
+    assignedTo: assigned
+      ? { id: String(assigned.id ?? assigned._id ?? ""), name: String(assigned.name ?? "") }
+      : null,
+    lead: lead ? { id: String(lead.id ?? lead._id ?? ""), companyName: String(lead.companyName ?? "") } : null,
+    client: client
+      ? { id: String(client.id ?? client._id ?? ""), companyName: String(client.companyName ?? "") }
+      : null,
+    meetingStartedAt: raw.meetingStartedAt != null ? String(raw.meetingStartedAt) : null,
+    meetingCompletedAt: raw.meetingCompletedAt != null ? String(raw.meetingCompletedAt) : null,
+    startAddress: raw.startAddress != null ? String(raw.startAddress) : "",
+    endAddress: raw.endAddress != null ? String(raw.endAddress) : "",
+    startLatitude: raw.startLatitude != null ? Number(raw.startLatitude) : null,
+    startLongitude: raw.startLongitude != null ? Number(raw.startLongitude) : null,
+    endLatitude: raw.endLatitude != null ? Number(raw.endLatitude) : null,
+    endLongitude: raw.endLongitude != null ? Number(raw.endLongitude) : null,
+    endDistanceMeters: raw.endDistanceMeters != null ? Number(raw.endDistanceMeters) : null,
+    startDistanceFromOfficeMeters:
+      raw.startDistanceFromOfficeMeters != null ? Number(raw.startDistanceFromOfficeMeters) : null,
+    durationMinutes: raw.durationMinutes != null ? Number(raw.durationMinutes) : null,
+    trailPointCount: raw.trailPointCount != null ? Number(raw.trailPointCount) : trail.length,
+    trail,
+    attachments: Array.isArray(raw.attachments)
+      ? (raw.attachments as Record<string, unknown>[])
+          .map(att => {
+            const id = att.id ?? att._id;
+            if (id == null) return null;
+            return {
+              id: String(id),
+              fileName: String(att.fileName ?? "attachment"),
+              mimeType: att.mimeType != null ? String(att.mimeType) : "",
+              size: att.size != null ? Number(att.size) : 0,
+              kind: att.kind != null ? String(att.kind) : "document",
+              uploadedAt: att.uploadedAt != null ? String(att.uploadedAt) : null
+            };
+          })
+          .filter((a): a is NonNullable<typeof a> => a != null)
+      : []
+  };
+}
+
+export async function listSalesVisits(params?: {
+  from?: string;
+  to?: string;
+  assignedToUserId?: string;
+}): Promise<{
+  visits: SalesVisit[];
+  onSiteCompletedCount: number;
+  inMeetingCount: number;
+}> {
+  const response = await apiClient.get("/sales/visits", { params });
+  const data = unwrapApiData<{
+    visits?: unknown[];
+    onSiteCompletedCount?: number;
+    inMeetingCount?: number;
+  }>(response.data);
+  return {
+    visits: (data.visits ?? []).map(row => mapApiVisit(row as Record<string, unknown>)),
+    onSiteCompletedCount: Number(data.onSiteCompletedCount) || 0,
+    inMeetingCount: Number(data.inMeetingCount) || 0
+  };
+}
+
+export async function getSalesVisit(id: string): Promise<SalesVisit> {
+  const response = await apiClient.get(`/sales/visits/${id}`);
+  const data = unwrapApiData<{ visit?: Record<string, unknown> }>(response.data);
+  if (!data.visit) {
+    throw new Error("Visit not found");
+  }
+  return mapApiVisit(data.visit);
 }
 
 export interface SalesServiceOption {
@@ -487,4 +700,219 @@ export async function declineLeadOffer(offerId: string): Promise<void> {
 
 export async function expireLeadOffer(offerId: string): Promise<void> {
   await apiClient.post(`/sales/leads/offers/${offerId}/expire`);
+}
+
+export interface ActivityTypeCounts {
+  total: number;
+  call: number;
+  meeting: number;
+  online_meeting: number;
+  other: number;
+  feedback: number;
+  tbro: number;
+}
+
+export interface BookedMeetingRow {
+  id: string;
+  dueAt?: string | null;
+  createdAt?: string | null;
+  completedAt?: string | null;
+  tbroAt?: string | null;
+  type?: string;
+  meetingPurpose?: string;
+  companyName: string;
+  assigneeName?: string;
+  leadId?: string | null;
+  clientId?: string | null;
+}
+
+export interface BookedMeetingDashboard {
+  bookedMeetings: {
+    open: number;
+    dueToday: number;
+    completedToday: number;
+    completedLast30: number;
+    upcoming: BookedMeetingRow[];
+    recentCompleted?: BookedMeetingRow[];
+    completedInRange?: number;
+  };
+  followUpsOnBookings: {
+    today: ActivityTypeCounts;
+    last30: ActivityTypeCounts;
+    recent: BookedMeetingRow[];
+    purposeToday?: Record<string, number>;
+    purposeInRange?: Record<string, number>;
+    purposeLast30?: Record<string, number>;
+  };
+  activityDone: {
+    today: ActivityTypeCounts;
+    last30: ActivityTypeCounts;
+    recent: BookedMeetingRow[];
+  };
+  tbroFollowUps?: {
+    upcoming: number;
+    dueToday: number;
+    inRange: number;
+    upcomingRows: BookedMeetingRow[];
+  };
+  charts?: BookedMeetingCharts;
+}
+
+export interface BookedMeetingPersonStats extends ActivityTypeCounts {
+  userId: string;
+  name: string;
+  open: number;
+  done: number;
+  activity: number;
+}
+
+export interface BookedMeetingTrendPoint extends ActivityTypeCounts {
+  date: string;
+  shortLabel: string;
+  bookingsDone: number;
+  updates: number;
+}
+
+export interface BookedMeetingCharts {
+  bucket: "day" | "week";
+  trend: BookedMeetingTrendPoint[];
+  byPerson: BookedMeetingPersonStats[];
+  byPurpose: Array<{ purpose: string; count: number; done: number; open: number }>;
+  byFollowUpPurpose?: Array<{ purpose: string; count: number }>;
+}
+
+const EMPTY_TYPES: ActivityTypeCounts = {
+  total: 0,
+  call: 0,
+  meeting: 0,
+  online_meeting: 0,
+  other: 0,
+  feedback: 0,
+  tbro: 0
+};
+
+export type BookedMeetingDashboardParams = {
+  assignedUserId?: string;
+  from?: string;
+  to?: string;
+  types?: string;
+};
+
+export interface ActivityDetailRow {
+  id: string;
+  type?: string;
+  createdAt?: string | null;
+  dueAt?: string | null;
+  completedAt?: string | null;
+  meetingPurpose?: string;
+  companyName?: string;
+  assigneeName?: string;
+  clientId?: string | null;
+  leadId?: string | null;
+  status?: "done" | "pending";
+  isBookedMeeting?: boolean;
+  notes?: string;
+  outcome?: string;
+  visitStatus?: string;
+  tbroAt?: string | null;
+  createdByName?: string;
+}
+
+export interface ActivityPartyGroup {
+  partyKey: string;
+  partyKind: "client" | "lead" | "unknown" | string;
+  companyName: string;
+  contactName?: string;
+  code?: string;
+  clientId?: string | null;
+  leadId?: string | null;
+  activityCount?: number;
+  doneCount?: number;
+  pendingCount?: number;
+  doneActivities?: ActivityDetailRow[];
+  pendingActivities?: ActivityDetailRow[];
+}
+
+export interface ActivityRowsPage {
+  counts: { done: number; pending: number };
+  groups: ActivityPartyGroup[];
+  total: number;
+  activityTotal: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export type ActivityRowsParams = BookedMeetingDashboardParams & {
+  kind: string;
+  status?: "done" | "pending";
+  window?: "range" | "today" | "laterToday" | "open";
+  audience?: "updates" | "onBookings" | "bookings";
+  purpose?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+};
+
+export async function getBookedMeetingActivityRows(params: ActivityRowsParams): Promise<ActivityRowsPage> {
+  const response = await apiClient.get("/sales/activity-summary/rows", { params });
+  const data = unwrapApiData<Partial<ActivityRowsPage>>(response.data);
+  return {
+    counts: {
+      done: Number(data.counts?.done) || 0,
+      pending: Number(data.counts?.pending) || 0
+    },
+    groups: Array.isArray(data.groups) ? data.groups : [],
+    total: Number(data.total) || 0,
+    activityTotal: Number(data.activityTotal) || 0,
+    page: Number(data.page) || 1,
+    limit: Number(data.limit) || 5,
+    totalPages: Number(data.totalPages) || 1
+  };
+}
+
+export async function getBookedMeetingDashboard(
+  params?: BookedMeetingDashboardParams
+): Promise<BookedMeetingDashboard> {
+  const response = await apiClient.get("/sales/activity-summary", { params });
+  const data = unwrapApiData<Partial<BookedMeetingDashboard>>(response.data);
+  return {
+    bookedMeetings: {
+      open: data.bookedMeetings?.open ?? 0,
+      dueToday: data.bookedMeetings?.dueToday ?? 0,
+      completedToday: data.bookedMeetings?.completedToday ?? 0,
+      completedLast30: data.bookedMeetings?.completedLast30 ?? 0,
+      completedInRange: data.bookedMeetings?.completedInRange ?? data.bookedMeetings?.completedLast30 ?? 0,
+      upcoming: data.bookedMeetings?.upcoming ?? [],
+      recentCompleted: data.bookedMeetings?.recentCompleted ?? []
+    },
+    followUpsOnBookings: {
+      today: data.followUpsOnBookings?.today ?? EMPTY_TYPES,
+      last30: data.followUpsOnBookings?.last30 ?? EMPTY_TYPES,
+      recent: data.followUpsOnBookings?.recent ?? [],
+      purposeToday: data.followUpsOnBookings?.purposeToday,
+      purposeInRange: data.followUpsOnBookings?.purposeInRange,
+      purposeLast30: data.followUpsOnBookings?.purposeLast30
+    },
+    activityDone: {
+      today: data.activityDone?.today ?? EMPTY_TYPES,
+      last30: data.activityDone?.last30 ?? EMPTY_TYPES,
+      recent: data.activityDone?.recent ?? []
+    },
+    tbroFollowUps: {
+      upcoming: data.tbroFollowUps?.upcoming ?? 0,
+      dueToday: data.tbroFollowUps?.dueToday ?? 0,
+      inRange: data.tbroFollowUps?.inRange ?? 0,
+      upcomingRows: data.tbroFollowUps?.upcomingRows ?? []
+    },
+    charts: data.charts
+      ? {
+          bucket: data.charts.bucket === "week" ? "week" : "day",
+          trend: data.charts.trend ?? [],
+          byPerson: data.charts.byPerson ?? [],
+          byPurpose: data.charts.byPurpose ?? [],
+          byFollowUpPurpose: data.charts.byFollowUpPurpose ?? []
+        }
+      : undefined
+  };
 }

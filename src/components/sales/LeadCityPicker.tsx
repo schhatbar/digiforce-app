@@ -1,6 +1,7 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { CityAutocomplete, type CitySelection } from "@components/sales/CityAutocomplete";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { theme } from "@theme/theme";
 
 export type { CitySelection };
@@ -40,12 +41,10 @@ export function ReadonlyLocationFields({
   return (
     <View style={styles.readonlyRow}>
       <View style={styles.readonlyCol}>
-        <Text style={styles.readonlyLabel}>State</Text>
-        <Text style={styles.readonlyValue}>{state?.trim() ? state : "—"}</Text>
+        <LabelValueRow label="State" value={state} layout="stacked" isLast />
       </View>
       <View style={styles.readonlyCol}>
-        <Text style={styles.readonlyLabel}>Country</Text>
-        <Text style={styles.readonlyValue}>{country?.trim() ? country : "—"}</Text>
+        <LabelValueRow label="Country" value={country} layout="stacked" isLast />
       </View>
     </View>
   );
@@ -58,20 +57,5 @@ const styles = StyleSheet.create({
   },
   readonlyCol: {
     flex: 1
-  },
-  readonlyLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing(1)
-  },
-  readonlyValue: {
-    fontSize: 14,
-    color: theme.colors.text,
-    paddingVertical: theme.spacing(2),
-    paddingHorizontal: theme.spacing(3),
-    borderRadius: 8,
-    backgroundColor: theme.colors.background,
-    overflow: "hidden"
   }
 });

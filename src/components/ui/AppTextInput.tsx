@@ -6,6 +6,7 @@ import {
   TextInputProps,
   View
 } from "react-native";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { useKeyboardAwareScrollContext } from "@components/ui/KeyboardAwareScrollView";
 import { theme } from "@theme/theme";
 
@@ -27,10 +28,25 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
   numberOfLines,
   style,
   onFocus,
+  editable = true,
+  value,
   ...rest
 }) => {
   const wrapRef = useRef<View>(null);
   const keyboardScroll = useKeyboardAwareScrollContext();
+
+  if (editable === false) {
+    return (
+      <View
+        style={[styles.container, stacked && styles.containerStacked]}
+        accessibilityRole="text"
+        accessibilityLabel={`${label}, ${String(value ?? "") || "empty"}`}
+      >
+        <LabelValueRow label={label} value={value} layout="stacked" isLast />
+        {error != null ? <Text style={styles.errorText}>{error}</Text> : null}
+      </View>
+    );
+  }
 
   const handleFocus: NonNullable<TextInputProps["onFocus"]> = event => {
     if (keyboardAware && keyboardScroll != null) {
@@ -58,6 +74,8 @@ export const AppTextInput: React.FC<AppTextInputProps> = ({
         numberOfLines={multiline ? (numberOfLines ?? 5) : numberOfLines}
         textAlignVertical={multiline ? "top" : rest.textAlignVertical}
         onFocus={handleFocus}
+        editable={editable}
+        value={value}
         {...rest}
       />
       {error != null ? <Text style={styles.errorText}>{error}</Text> : null}

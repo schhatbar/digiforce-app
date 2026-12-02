@@ -1,11 +1,12 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { AppCard } from "@components/ui/AppCard";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { LoadingSpinner } from "@components/ui/LoadingSpinner";
 import { EmptyState } from "@components/ui/EmptyState";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { displayText } from "@utils/displayValue";
 import { theme } from "@theme/theme";
 
@@ -52,11 +53,13 @@ export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
       <ScreenScrollView contentContainerStyle={styles.content}>
         <ScreenHeader title={title} subtitle={subtitle} />
         <AppCard>
-          {fields.map(field => (
-            <View key={field.label} style={styles.field}>
-              <Text style={styles.label}>{field.label}</Text>
-              <Text style={styles.value}>{displayText(field.value)}</Text>
-            </View>
+          {fields.map((field, index) => (
+            <LabelValueRow
+              key={field.label}
+              label={field.label}
+              value={displayText(field.value)}
+              isLast={index === fields.length - 1}
+            />
           ))}
         </AppCard>
         {actions}
@@ -68,20 +71,5 @@ export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
 const styles = StyleSheet.create({
   content: {
     padding: theme.spacing(3)
-  },
-  field: {
-    marginBottom: theme.spacing(3)
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: theme.colors.textSecondary,
-    textTransform: "uppercase",
-    marginBottom: theme.spacing(0.5)
-  },
-  value: {
-    fontSize: 16,
-    color: theme.colors.text,
-    lineHeight: 22
   }
 });

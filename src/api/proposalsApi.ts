@@ -77,10 +77,12 @@ export interface ProposalDelivery {
   sentAt?: string | null;
   viewedAt?: string | null;
   failureReason?: string | null;
+  viewUrl?: string | null;
 }
 
 export interface ProposalDetail extends ProposalRow {
   deliveries: ProposalDelivery[];
+  publicViewUrl?: string | null;
 }
 
 export interface ProposalDeliveryConfig {
@@ -268,6 +270,10 @@ function mapProposalRow(raw: unknown): ProposalRow {
 
 function mapDelivery(raw: unknown): ProposalDelivery {
   const row = raw as Record<string, unknown>;
+  const metadata = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<
+    string,
+    unknown
+  >;
   return {
     id: String(row._id ?? row.id),
     channel: String(row.channel ?? ""),
@@ -278,7 +284,8 @@ function mapDelivery(raw: unknown): ProposalDelivery {
     recipientName: row.recipientName != null ? String(row.recipientName) : undefined,
     sentAt: row.sentAt != null ? String(row.sentAt) : null,
     viewedAt: row.viewedAt != null ? String(row.viewedAt) : null,
-    failureReason: row.failureReason != null ? String(row.failureReason) : undefined
+    failureReason: row.failureReason != null ? String(row.failureReason) : undefined,
+    viewUrl: metadata.viewUrl != null ? String(metadata.viewUrl) : null
   };
 }
 
@@ -302,10 +309,19 @@ export async function listProposalsByLead(leadId: string): Promise<ProposalRow[]
 
 export async function getProposal(proposalId: string): Promise<ProposalDetail> {
   const response = await apiClient.get(`/sales/proposals/${proposalId}`);
-  const data = unwrapApiData<{ proposal?: unknown; deliveries?: unknown[] }>(response.data);
+  const data = unwrapApiData<{
+    proposal?: unknown;
+    deliveries?: unknown[];
+    publicViewUrl?: string | null;
+  }>(response.data);
   const proposal = mapProposalRow(data.proposal);
   const deliveries = (data.deliveries ?? []).map(mapDelivery);
-  return { ...proposal, deliveries };
+  const publicViewUrl =
+    data.publicViewUrl ||
+    (data.proposal as { publicViewUrl?: string } | undefined)?.publicViewUrl ||
+    deliveries.find(d => d.viewUrl)?.viewUrl ||
+    null;
+  return { ...proposal, deliveries, publicViewUrl };
 }
 
 export async function getProposalDeliveries(proposalId: string): Promise<ProposalDelivery[]> {

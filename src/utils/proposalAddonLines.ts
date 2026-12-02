@@ -1,4 +1,4 @@
-import { formatInr, roundProposalMoney } from "@utils/proposalPackageLines";
+import { formatInr, roundProposalMoney } from "@utils/proposalMoney";
 
 export const PRICING_UNITS = [
   { value: "month", label: "Per month" },

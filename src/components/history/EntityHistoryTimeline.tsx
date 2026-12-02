@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import type { HistoryFeedItem } from "@api/salesApi";
+import { downloadFollowUpAttachment } from "@api/salesApi";
 import { theme } from "@theme/theme";
 
 function formatWhen(value?: string) {
@@ -85,6 +86,45 @@ function HistoryRow({ item }: { item: HistoryFeedItem }) {
       {open && item.followUp?.notes ? (
         <Text style={styles.changeLine}>{item.followUp.notes}</Text>
       ) : null}
+      {open &&
+      item.followUp?.dueAt &&
+      (item.followUp.isBookedMeeting || item.followUp.type === "tbro") ? (
+        <Text style={styles.changeLine}>
+          {item.followUp.type === "tbro" ? "Reopen / discuss " : "Due "}
+          {formatWhen(item.followUp.dueAt)}
+        </Text>
+      ) : null}
+      {open && item.followUp?.tbroAt ? (
+        <Text style={styles.changeLine}>TBRO {formatWhen(item.followUp.tbroAt)}</Text>
+      ) : null}
+      {open && item.followUp?.attachments?.length && item.followUp.id
+        ? item.followUp.attachments.map(att => (
+            <Pressable
+              key={att.id}
+              onPress={() => {
+                void (async () => {
+                  try {
+                    const { url } = await downloadFollowUpAttachment(item.followUp!.id as string, att.id);
+                    if (url) await Linking.openURL(url);
+                  } catch {
+                    /* toast lives on parent screens; keep silent here */
+                  }
+                })();
+              }}
+            >
+              <Text style={styles.attachment}>{att.fileName}</Text>
+            </Pressable>
+          ))
+        : null}
+      {open && item.followUp?.startAddress ? (
+        <Text style={styles.changeLine}>
+          {item.followUp.visitStatus === "completed_on_site" ? "On site at " : "Started at "}
+          {item.followUp.startAddress}
+          {item.followUp.endDistanceMeters != null
+            ? ` · ${Math.round(Number(item.followUp.endDistanceMeters))}m from start`
+            : ""}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -167,5 +207,11 @@ const styles = StyleSheet.create({
   changeLabel: {
     fontWeight: "600",
     color: theme.colors.text
+  },
+  attachment: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: "600",
+    color: theme.colors.primary
   }
 });

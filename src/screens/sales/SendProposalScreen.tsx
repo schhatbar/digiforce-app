@@ -29,6 +29,7 @@ import {
   PROPOSAL_PACKAGES_REQUIRED_MESSAGE,
   proposalReadyToSend
 } from "@utils/proposalSend";
+import { ProposalShareLinkCard } from "@components/sales/ProposalShareLinkCard";
 import { theme } from "@theme/theme";
 import { PROPOSAL_WHATSAPP_SEND_ENABLED } from "@config/appConfig";
 
@@ -243,6 +244,8 @@ export const SendProposalScreen: React.FC = () => {
             <Text style={styles.hint}>From: {deliveryConfig.emailFrom}</Text>
           ) : null}
         </AppCard>
+
+        <ProposalShareLinkCard proposal={proposal} />
 
         {channel === "email" ? (
           <AppCard style={styles.emailCard}>

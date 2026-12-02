@@ -8,7 +8,9 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ApplicationListItem } from "@components/ApplicationListItem";
-import { FilterBar } from "@components/FilterBar";
+import { FilterSelectField } from "@components/ui/FilterSelectField";
+import { ListFilterButton } from "@components/ui/ListFilterButton";
+import { ListFilterSheet } from "@components/ui/ListFilterSheet";
 import { EmptyState } from "@components/ui/EmptyState";
 import { ErrorState } from "@components/ui/ErrorState";
 import { ScreenFlatList } from "@components/ui/ScreenFlatList";
@@ -37,6 +39,8 @@ export const ApplicationsListScreen: React.FC = () => {
   const jobIdFilter = route.params?.jobId;
   const [page] = useState(0);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const filters: ApplicationsFilters = {
     status: statusFilter ?? undefined,
@@ -79,15 +83,38 @@ export const ApplicationsListScreen: React.FC = () => {
   return (
     <ScreenLayout>
       <View style={styles.container}>
-        <ScreenHeader title="Applications" subtitle="Recruitment pipeline" icon="document-text-outline" />
-        <View style={styles.filterWrap}>
-          <FilterBar
+        <ScreenHeader
+          title="Applications"
+          subtitle="Recruitment pipeline"
+          icon="document-text-outline"
+          right={
+            <ListFilterButton
+              activeCount={statusFilter ? 1 : 0}
+              onPress={() => {
+                setDraftStatus(statusFilter);
+                setFiltersOpen(true);
+              }}
+            />
+          }
+        />
+        <ListFilterSheet
+          visible={filtersOpen}
+          title="Filter applications"
+          onClose={() => setFiltersOpen(false)}
+          onApply={() => {
+            setStatusFilter(draftStatus);
+            setFiltersOpen(false);
+          }}
+          onClear={() => setDraftStatus(null)}
+        >
+          <FilterSelectField
             label="Status"
+            allLabel="All statuses"
             options={STATUS_OPTIONS}
-            selectedId={statusFilter}
-            onSelect={setStatusFilter}
+            value={draftStatus}
+            onChange={setDraftStatus}
           />
-        </View>
+        </ListFilterSheet>
         <ScreenFlatList
           data={applications}
           keyExtractor={item => item.id}
@@ -118,10 +145,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background
-  },
-  filterWrap: {
-    paddingHorizontal: theme.spacing(3),
-    paddingTop: theme.spacing(2)
   },
   list: {
     padding: theme.spacing(3)

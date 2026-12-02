@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, {
   type DateTimePickerEvent
 } from "@react-native-community/datetimepicker";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { theme } from "@theme/theme";
 
 type PickerMode = "date" | "time" | "datetime";
@@ -29,6 +30,8 @@ interface AppDatePickerProps {
   disabled?: boolean;
   /** Use inside FormFieldStack — parent gap handles spacing. */
   stacked?: boolean;
+  /** Show the date as a label (no picker chrome). */
+  readOnly?: boolean;
 }
 
 function formatDateValue(date: Date | null, mode: PickerMode): string {
@@ -94,13 +97,28 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
   mode = "date",
   display,
   disabled = false,
-  stacked = false
+  stacked = false,
+  readOnly = false
 }) => {
   const [showPicker, setShowPicker] = useState(false);
   const [androidStep, setAndroidStep] = useState<"date" | "time">("date");
   const resolvedDisplay = display ?? defaultDisplay(mode);
   const nativeMode = toNativePickerMode(mode);
   const displayLabel = useMemo(() => formatDateValue(value, mode), [value, mode]);
+
+  if (readOnly) {
+    return (
+      <View style={[styles.container, stacked && styles.containerStacked]}>
+        <LabelValueRow
+          label={label}
+          value={value == null ? "—" : displayLabel}
+          layout="stacked"
+          isLast
+        />
+        {error != null ? <Text style={styles.errorText}>{error}</Text> : null}
+      </View>
+    );
+  }
 
   const handleChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (event.type === "dismissed" || selectedDate == null) {
@@ -234,12 +252,35 @@ export const AppDatePicker: React.FC<AppDatePickerProps> = ({
         />
       ) : null}
 
-      {showPicker && !showInlineIosCalendar ? (
+      {showPicker && !showInlineIosCalendar && Platform.OS === "ios" ? (
         <DateTimePicker
           value={value ?? new Date()}
-          // iOS supports `datetime`; Android uses date→time steps above.
-          mode={(Platform.OS === "ios" ? activeNativeMode : androidStep) as "date" | "time" | "datetime"}
-          display={activeDisplay}
+          mode={activeNativeMode}
+          display={
+            activeDisplay === "inline" ||
+            activeDisplay === "spinner" ||
+            activeDisplay === "default"
+              ? activeDisplay
+              : "spinner"
+          }
+          onChange={handleChange}
+          minimumDate={minimumDate}
+          maximumDate={maximumDate}
+        />
+      ) : null}
+
+      {showPicker && !showInlineIosCalendar && Platform.OS === "android" ? (
+        <DateTimePicker
+          value={value ?? new Date()}
+          mode={mode === "datetime" ? androidStep : mode === "time" ? "time" : "date"}
+          display={
+            activeDisplay === "clock" ||
+            activeDisplay === "calendar" ||
+            activeDisplay === "spinner" ||
+            activeDisplay === "default"
+              ? activeDisplay
+              : "default"
+          }
           onChange={handleChange}
           minimumDate={minimumDate}
           maximumDate={maximumDate}

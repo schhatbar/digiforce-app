@@ -43,6 +43,8 @@ interface EntityListScreenProps {
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   headerExtra?: React.ReactNode;
+  /** Right end of the title row — use ListFilterButton for list filters. */
+  headerRight?: React.ReactNode;
   /** Reserve space for a floating action button above the bottom edge. */
   hasFab?: boolean;
   bottomMode?: ScrollBottomMode;
@@ -67,6 +69,7 @@ export const EntityListScreen: React.FC<EntityListScreenProps> = ({
   onSearchChange,
   searchPlaceholder = "Search...",
   headerExtra,
+  headerRight,
   hasFab = false,
   bottomMode,
   bottomExtra = 0
@@ -103,6 +106,7 @@ export const EntityListScreen: React.FC<EntityListScreenProps> = ({
           title={title}
           subtitle={subtitle}
           icon={icon as keyof typeof Ionicons.glyphMap | undefined}
+          right={headerRight}
         />
         {headerExtra}
         {onSearchChange != null ? (

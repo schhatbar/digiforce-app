@@ -1,7 +1,8 @@
 import React, { useCallback } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
+import { HeaderCircleButton, HEADER_CIRCLE_BUTTON_SIZE } from "@components/ui/HeaderCircleButton";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { useAppTheme } from "@hooks/useAppTheme";
 
@@ -13,6 +14,8 @@ interface ScreenHeaderProps {
   showBack?: boolean;
   onBack?: () => void;
   includeTopSafeArea?: boolean;
+  /** Bell + profile. Home and module hubs only — never inner list/detail screens. */
+  right?: React.ReactNode;
 }
 
 export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
@@ -22,7 +25,8 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   children,
   showBack,
   onBack,
-  includeTopSafeArea
+  includeTopSafeArea,
+  right
 }) => {
   const navigation = useNavigation();
   const { topInset } = useLayoutInsets();
@@ -30,6 +34,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   const canGoBack = navigation.canGoBack();
   const showBackButton = showBack ?? canGoBack;
   const applyTopSafeArea = includeTopSafeArea ?? true;
+  const paddingTop = applyTopSafeArea ? topInset + theme.spacing(1.5) : undefined;
 
   const handleBack = useCallback(() => {
     if (onBack) {
@@ -41,6 +46,43 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
     }
   }, [navigation, onBack]);
 
+  if (showBackButton) {
+    return (
+      <View
+        style={[
+          styles.innerWrap,
+          {
+            backgroundColor: theme.colors.surface,
+            paddingTop
+          }
+        ]}
+      >
+        <View style={styles.innerRow}>
+          <View style={styles.innerSide}>
+            <HeaderCircleButton onPress={handleBack} accessibilityLabel="Go back" />
+          </View>
+          <View style={styles.innerTitleAbs} pointerEvents="none">
+            <Text style={[styles.innerTitle, { color: theme.colors.text }]} numberOfLines={1}>
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text
+                style={[styles.innerSubtitle, { color: theme.colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          <View style={[styles.innerSide, styles.innerSideRight]}>
+            {right ?? <View style={styles.innerSideSpacer} />}
+          </View>
+        </View>
+        {children}
+      </View>
+    );
+  }
+
   return (
     <View
       style={[
@@ -48,22 +90,10 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
         {
           backgroundColor: theme.colors.surface,
           borderBottomColor: theme.colors.border,
-          paddingTop: applyTopSafeArea ? topInset + theme.spacing(1.5) : undefined
+          paddingTop
         }
       ]}
     >
-      {showBackButton ? (
-        <Pressable
-          style={styles.backRow}
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={8}
-        >
-          <Ionicons name="chevron-back" size={22} color={theme.colors.primary} />
-          <Text style={[styles.backLabel, { color: theme.colors.primary }]}>Back</Text>
-        </Pressable>
-      ) : null}
       <View style={styles.row}>
         {icon ? (
           <View
@@ -84,6 +114,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
             <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>{subtitle}</Text>
           ) : null}
         </View>
+        {right ? <View style={styles.right}>{right}</View> : null}
       </View>
       {children}
     </View>
@@ -94,19 +125,54 @@ const styles = StyleSheet.create({
   wrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
-    paddingBottom: 12
+    paddingBottom: 12,
+    overflow: "visible",
+    zIndex: 2
   },
-  backRow: {
+  innerWrap: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    overflow: "visible",
+    zIndex: 2
+  },
+  innerRow: {
+    minHeight: HEADER_CIRCLE_BUTTON_SIZE,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
-    marginLeft: -4,
-    alignSelf: "flex-start"
+    justifyContent: "space-between"
   },
-  backLabel: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginLeft: -2
+  innerSide: {
+    minWidth: HEADER_CIRCLE_BUTTON_SIZE,
+    minHeight: HEADER_CIRCLE_BUTTON_SIZE,
+    justifyContent: "center",
+    zIndex: 1
+  },
+  innerSideRight: {
+    alignItems: "flex-end",
+    flexShrink: 0
+  },
+  innerSideSpacer: {
+    width: HEADER_CIRCLE_BUTTON_SIZE,
+    height: HEADER_CIRCLE_BUTTON_SIZE
+  },
+  innerTitleAbs: {
+    position: "absolute",
+    left: HEADER_CIRCLE_BUTTON_SIZE + 8,
+    right: HEADER_CIRCLE_BUTTON_SIZE + 8,
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  innerTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    textAlign: "center"
+  },
+  innerSubtitle: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: "500",
+    textAlign: "center"
   },
   row: {
     flexDirection: "row",
@@ -123,6 +189,11 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1
+  },
+  right: {
+    flexShrink: 0,
+    overflow: "visible",
+    zIndex: 2
   },
   title: {
     fontSize: 22,

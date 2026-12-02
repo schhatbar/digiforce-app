@@ -9,6 +9,7 @@ import { useMobileMenu } from "@hooks/useMobileMenu";
 import { useLayoutInsets } from "@hooks/useLayoutInsets";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { LoginScreen } from "@screens/LoginScreen";
+import { NotificationsListScreen } from "@screens/NotificationsListScreen";
 import { HomeScreen } from "@screens/HomeScreen";
 import { DashboardScreen } from "@screens/DashboardScreen";
 import { ApplicationDetailsScreen } from "@screens/ApplicationDetailsScreen";
@@ -18,6 +19,9 @@ import { SalesLeadsListScreen } from "@screens/SalesLeadsListScreen";
 import { LeadDetailScreen } from "@screens/LeadDetailScreen";
 import { CreateLeadScreen } from "@screens/CreateLeadScreen";
 import { SalesHubScreen } from "@screens/sales/SalesHubScreen";
+import { BookedMeetingDashboardScreen } from "@screens/sales/BookedMeetingDashboardScreen";
+import { SalesOnSiteVisitsScreen } from "@screens/sales/SalesOnSiteVisitsScreen";
+import { SalesVisitDetailScreen } from "@screens/sales/SalesVisitDetailScreen";
 import { ClientsListScreen } from "@screens/sales/ClientsListScreen";
 import { ClientDetailScreen } from "@screens/sales/ClientDetailScreen";
 import { CreateClientScreen } from "@screens/sales/CreateClientScreen";
@@ -54,6 +58,7 @@ import { DailyTodoScreen } from "@screens/work/DailyTodoScreen";
 import { MyLeavesScreen } from "@screens/work/MyLeavesScreen";
 import { MyPayslipsScreen } from "@screens/hr/MyPayslipsScreen";
 import { TasksListScreen } from "@screens/work/TasksListScreen";
+import { PoliciesScreen } from "@screens/work/PoliciesScreen";
 import { TimesheetsScreen } from "@screens/work/TimesheetsScreen";
 import { MyReviewsScreen } from "@screens/work/MyReviewsScreen";
 import { TeamReviewsScreen } from "@screens/work/TeamReviewsScreen";
@@ -194,8 +199,7 @@ function stackScreen(
   component: React.ComponentType,
   title: string,
   headerShown = true,
-  statusBarHeight: number,
-  colors: { surface: string; border: string; primary: string; text: string }
+  colors: { surface: string; primary: string; text: string }
 ) {
   return (
     <RootStack.Screen
@@ -206,12 +210,10 @@ function stackScreen(
         headerShown,
         title,
         headerBackTitle: "Back",
-        headerStatusBarHeight: statusBarHeight,
         headerStyle: {
-          backgroundColor: colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border
+          backgroundColor: colors.surface
         },
+        headerShadowVisible: true,
         headerTintColor: colors.primary,
         headerTitleStyle: { fontWeight: "700", fontSize: 17, color: colors.text }
       }}
@@ -221,12 +223,14 @@ function stackScreen(
 
 export const AppNavigator: React.FC = () => {
   const { user, initialized } = useAuth();
-  const { insets } = useLayoutInsets();
   const { theme } = useAppTheme();
   const {
+    can,
     canViewPortalOverview,
     canViewLeads,
+    canManageFollowUps,
     canManageLeads,
+    canViewSalesVisits,
     canViewProposals,
     canCreateProposal,
     canUpdateProposal,
@@ -253,6 +257,7 @@ export const AppNavigator: React.FC = () => {
     canViewMyLeaves,
     canViewMyPayslips,
     canViewTasks,
+    canViewPolicies,
     canViewTimesheets,
     canViewMyReviews,
     canViewTeamReviews,
@@ -278,7 +283,7 @@ export const AppNavigator: React.FC = () => {
     component: React.ComponentType,
     title: string,
     headerShown = true
-  ) => stackScreen(name, component, title, headerShown, insets.top, c);
+  ) => stackScreen(name, component, title, headerShown, c);
 
   return (
     <RootStack.Navigator
@@ -295,8 +300,12 @@ export const AppNavigator: React.FC = () => {
       ) : (
         <>
           <RootStack.Screen name="Main" component={MainTabs} />
+          {stack("NotificationsList", NotificationsListScreen, "Notifications", false)}
           {canViewPortalOverview
             ? stack("PortalOverview", DashboardScreen, "Portal overview", false)
+            : null}
+          {canViewLeads || canManageFollowUps || can("sales.dashboard.view")
+            ? stack("BookedMeetingDashboard", BookedMeetingDashboardScreen, "Booked meetings", false)
             : null}
           {canViewLeads ? (
             <>
@@ -305,6 +314,12 @@ export const AppNavigator: React.FC = () => {
               {canManageLeads ? stack("CreateLead", CreateLeadScreen, "New lead", true) : null}
             </>
           ) : null}
+          {canViewSalesVisits || canViewLeads
+            ? stack("SalesVisitDetail", SalesVisitDetailScreen, "Visit map", false)
+            : null}
+          {canViewSalesVisits
+            ? stack("SalesOnSiteVisits", SalesOnSiteVisitsScreen, "On-site visits", false)
+            : null}
           {canViewProposals ? (
             <>
               {stack("ProposalsList", ProposalsListScreen, "Proposals", false)}
@@ -410,6 +425,9 @@ export const AppNavigator: React.FC = () => {
               {stack("TaskDetail", TaskDetailScreen, "Task", false)}
             </>
           ) : null}
+          {canViewPolicies
+            ? stack("PoliciesScreen", PoliciesScreen, "Policies", false)
+            : null}
           {canViewTimesheets
             ? stack("TimesheetsScreen", TimesheetsScreen, "Timesheets", false)
             : null}

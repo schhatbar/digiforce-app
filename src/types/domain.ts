@@ -87,7 +87,7 @@ export type LeadType = "call" | "meeting";
 
 export type MeetingMode = "in_person" | "online";
 
-export type FollowUpType = "call" | "meeting" | "online_meeting" | "other";
+export type FollowUpType = "call" | "meeting" | "online_meeting" | "other" | "feedback" | "tbro";
 
 export type FollowUpOutcome =
   | "scheduled"
@@ -95,6 +95,8 @@ export type FollowUpOutcome =
   | "cancelled"
   | "no_answer"
   | "other";
+
+export type VisitStatus = "not_started" | "in_meeting" | "completed_on_site";
 
 export interface SalesUserRef {
   id: string;
@@ -124,6 +126,10 @@ export interface SalesLead {
   callingFeedback?: string;
   meetingAt?: string | null;
   followUpAt?: string | null;
+  /** Open past-due Book a meeting — drives overdue highlighting when set. */
+  bookedMeetingOverdueAt?: string | null;
+  /** Past-due open booked meeting (Start / Complete on Overdue tab). */
+  overdueBookedMeeting?: SalesFollowUp | null;
   firstCallAt?: string | null;
   createdFromTimestamp?: string | null;
   companyWebsite?: string;
@@ -144,11 +150,67 @@ export interface SalesFollowUp {
   clientId?: string | null;
   type: FollowUpType;
   dueAt?: string | null;
+  tbroAt?: string | null;
   notes?: string;
   outcome?: FollowUpOutcome;
   completedAt?: string | null;
   assignedTo?: SalesUserRef | null;
   createdBy?: SalesUserRef | null;
   createdAt?: string;
+  visitStatus?: VisitStatus | null;
+  meetingStartedAt?: string | null;
+  meetingCompletedAt?: string | null;
+  startAddress?: string;
+  endAddress?: string;
+  startLatitude?: number | null;
+  startLongitude?: number | null;
+  endLatitude?: number | null;
+  endLongitude?: number | null;
+  endDistanceMeters?: number | null;
+  startDistanceFromOfficeMeters?: number | null;
+  meetingPurpose?: string | null;
+  isBookedMeeting?: boolean;
+  manualCompleteAllowedAt?: string | null;
+  completeMode?: "gps" | "manual" | null;
+}
+
+export interface SalesVisitTrailPoint {
+  latitude: number;
+  longitude: number;
+  accuracyMeters?: number | null;
+  capturedAt?: string;
+}
+
+export interface SalesVisit {
+  id: string;
+  type?: FollowUpType;
+  visitStatus?: VisitStatus | null;
+  visitStatusLabel?: string;
+  notes?: string;
+  partyName?: string;
+  assignedTo?: SalesUserRef | null;
+  lead?: { id: string; companyName?: string } | null;
+  client?: { id: string; companyName?: string } | null;
+  meetingStartedAt?: string | null;
+  meetingCompletedAt?: string | null;
+  startAddress?: string;
+  endAddress?: string;
+  startLatitude?: number | null;
+  startLongitude?: number | null;
+  endLatitude?: number | null;
+  endLongitude?: number | null;
+  endDistanceMeters?: number | null;
+  startDistanceFromOfficeMeters?: number | null;
+  durationMinutes?: number | null;
+  trailPointCount?: number | null;
+  trail?: SalesVisitTrailPoint[];
+  attachments?: {
+    id: string;
+    fileName: string;
+    mimeType?: string;
+    size?: number;
+    kind?: string;
+    uploadedAt?: string | null;
+  }[];
 }
 
