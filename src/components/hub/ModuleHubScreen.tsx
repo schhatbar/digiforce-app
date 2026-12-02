@@ -2,6 +2,7 @@ import React, { useCallback, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenHeader } from "@components/ui/ScreenHeader";
+import { HeaderAccountActions } from "@components/notifications/HeaderAccountActions";
 import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import { SectionHeader } from "@components/ui/SectionHeader";
@@ -27,6 +28,7 @@ const HUB_HIGHLIGHTS: Record<
 > = {
   Sales: [
     { icon: "people-outline", label: "Pipeline & leads" },
+    { icon: "map-outline", label: "On-site visits" },
     { icon: "document-text-outline", label: "Proposals" },
     { icon: "business-outline", label: "Clients" }
   ],
@@ -74,6 +76,7 @@ export const ModuleHubScreen: React.FC<ModuleHubScreenProps> = ({
           subtitle={subtitle}
           icon={icon as keyof typeof Ionicons.glyphMap}
           showBack={false}
+          right={<HeaderAccountActions />}
         />
         <ScreenScrollView contentContainerStyle={styles.content}>
           {visibleItems.length === 0 ? (

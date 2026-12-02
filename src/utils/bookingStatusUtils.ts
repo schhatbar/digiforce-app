@@ -1,6 +1,8 @@
 import type { LeadBookingStatus } from "@api/salesApi";
 import type { SalesLead } from "@types/domain";
 import {
+  calendarDayKey,
+  DEFAULT_APP_TIMEZONE,
   isCalendarDateBeforeToday,
   isCalendarDateTodayOrLater
 } from "@utils/calendarDay";
@@ -8,7 +10,8 @@ import { isOverdueFollowUpApplicable } from "@utils/salesPipelineStage";
 
 export type BookingOverdueItem = {
   key: string;
-  leadId: string;
+  leadId: string | null;
+  clientId?: string | null;
   companyName: string;
   followUpAt: string | null;
   source: "lead" | "followUp";
@@ -20,11 +23,54 @@ export type NormalizeBookingStatusOptions = {
 };
 
 function resolveCompanyName(
-  leadId: string,
+  leadId: string | null | undefined,
   leadsById: Map<string, SalesLead>,
   fallback?: string | null
 ): string {
-  return leadsById.get(leadId)?.companyName ?? fallback ?? "Lead";
+  if (leadId) {
+    return leadsById.get(leadId)?.companyName ?? fallback ?? "Lead";
+  }
+  return fallback || "Client meeting";
+}
+
+export function bookingOverdueNavigationTarget(
+  item: Pick<BookingOverdueItem, "leadId" | "clientId">
+):
+  | { name: "LeadDetail"; params: { leadId: string } }
+  | { name: "ClientDetail"; params: { clientId: string } }
+  | null {
+  if (item.leadId) return { name: "LeadDetail", params: { leadId: item.leadId } };
+  if (item.clientId) return { name: "ClientDetail", params: { clientId: item.clientId } };
+  return null;
+}
+
+function formatDueDay(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const key = calendarDayKey(iso, DEFAULT_APP_TIMEZONE);
+  if (!key) return "";
+  const [year, month, day] = key.split("-");
+  return `${day}/${month}/${year}`;
+}
+
+/** Client-side copy matching backend buildBlockMessage. */
+export function buildBookingBlockMessageFromItems(items: BookingOverdueItem[]): string {
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items || []) {
+    const name = String(item.companyName || "").trim() || "Untitled";
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const due = formatDueDay(item.followUpAt);
+    labels.push(due ? `${name}, due ${due}` : name);
+  }
+  const prefix =
+    "Log an update on overdue booked meetings (or complete them in DigiForce) before booking a new call/meeting.";
+  if (!labels.length) return prefix;
+  const shown = labels.slice(0, 5);
+  const extra = labels.length - shown.length;
+  const list = shown.join("; ") + (extra > 0 ? `; and ${extra} more` : "");
+  return `${prefix} Still overdue: ${list}.`;
 }
 
 /**
@@ -68,6 +114,7 @@ export function normalizeBookingStatus(
     actionableItems.push({
       key: `lead-${item.id}`,
       leadId: item.id,
+      clientId: null,
       companyName: item.companyName || resolveCompanyName(item.id, leadsById),
       followUpAt: due,
       source: "lead"
@@ -76,21 +123,29 @@ export function normalizeBookingStatus(
   });
 
   const overdueFollowUps = status.overdueFollowUps.filter(item => {
-    if (!item.leadId) return false;
-    if (excludeId && item.leadId === excludeId) return false;
-    const lead = leadsById.get(item.leadId);
-    if (lead && !isOverdueFollowUpApplicable(lead.stage)) return false;
+    const leadId = item.leadId ? String(item.leadId) : null;
+    if (excludeId && leadId && leadId === excludeId) return false;
+    if (leadId) {
+      const lead = leadsById.get(leadId);
+      if (lead && !isOverdueFollowUpApplicable(lead.stage)) return false;
+    }
 
-    const leadFollowUpAt = lead?.followUpAt ?? item.leadFollowUpAt ?? null;
-    // Lead already rescheduled — do not block on stale open follow-up tasks.
-    if (leadFollowUpAt && !isCalendarDateBeforeToday(leadFollowUpAt)) return false;
     if (!isCalendarDateBeforeToday(item.dueAt)) return false;
-    if (seenLeadIds.has(item.leadId)) return false;
-    seenLeadIds.add(item.leadId);
+    // Booked meetings stay overdue until an activity update / GPS complete — not when
+    // lead.followUpAt is moved. Stale non-booking tasks still yield if the lead date is current.
+    if (!item.isBookedMeeting) {
+      if (!leadId) return false;
+      const lead = leadsById.get(leadId);
+      const leadFollowUpAt = lead?.followUpAt ?? item.leadFollowUpAt ?? null;
+      if (leadFollowUpAt && !isCalendarDateBeforeToday(leadFollowUpAt)) return false;
+    }
+    if (leadId && seenLeadIds.has(leadId)) return false;
+    if (leadId) seenLeadIds.add(leadId);
     actionableItems.push({
       key: `followup-${item.id}`,
-      leadId: item.leadId,
-      companyName: resolveCompanyName(item.leadId, leadsById, item.companyName),
+      leadId,
+      clientId: item.clientId ?? null,
+      companyName: resolveCompanyName(leadId, leadsById, item.companyName),
       followUpAt: item.dueAt,
       source: "followUp"
     });

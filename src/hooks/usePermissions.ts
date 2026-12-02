@@ -39,13 +39,23 @@ const WORK_HUB_KEYS = [
   "reviews.view.mine",
   "reviews.view.team",
   "points.view.mine",
-  "onboarding.view.mine"
+  "onboarding.view.mine",
+  "policies.view",
+  "policies.create",
+  "policies.update",
+  "policies.replace",
+  "policies.opens.view",
+  "policies.delete",
+  "policies.manage"
 ];
 
 const SALES_HUB_KEYS = [
   "portalOverview.view",
   "sales.leads.view",
   "sales.leads.manage",
+  "sales.visits.view",
+  "sales.followUps.manage",
+  "sales.activity.viewAll",
   "sales.proposals.view",
   "clients.view",
   "clients.viewAll",
@@ -72,6 +82,13 @@ export function usePermissions() {
     canViewLeads: canAny(["sales.leads.view", "sales.leads.manage"]),
     canManageLeads: can("sales.leads.manage"),
     canManageFollowUps: can("sales.followUps.manage"),
+    canViewSalesVisits: canAny([
+      "sales.visits.view",
+      "sales.activity.viewAll",
+      "sales.leads.view",
+      "sales.leads.manage",
+      "sales.followUps.manage"
+    ]),
     canCreateFollowUp: canAny(["sales.followUps.manage", "sales.leads.manage"]),
     canCompleteFollowUp: canAny(["sales.followUps.manage", "sales.leads.manage"]),
     canViewProposals: can("sales.proposals.view"),
@@ -130,6 +147,15 @@ export function usePermissions() {
     canViewMyLeaves: can("leave.view.mine"),
     canViewMyPayslips: can("payroll.payslips.view.mine"),
     canViewTasks: can("tasks.view"),
+    canViewPolicies: canAny([
+      "policies.view",
+      "policies.create",
+      "policies.update",
+      "policies.replace",
+      "policies.opens.view",
+      "policies.delete",
+      "policies.manage"
+    ]),
     canViewTimesheets: can("tasks.timelogs.report.mine"),
     canViewMyReviews: can("reviews.view.mine"),
     canViewTeamReviews: can("reviews.view.team"),

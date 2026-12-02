@@ -39,4 +39,9 @@ describe("leadScheduleBucket", () => {
   it("excludes closure-stage leads from overdue", () => {
     expect(isLeadFollowUpOverdue("2026-07-01", "CLOSURE")).toBe(false);
   });
+
+  it("excludes suspect-stage leads from overdue", () => {
+    expect(isLeadFollowUpOverdue("2026-07-01", "SUSPECT")).toBe(false);
+    expect(isLeadFollowUpOverdue("2026-07-01", "NEW_LEAD")).toBe(false);
+  });
 });

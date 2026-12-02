@@ -27,6 +27,7 @@ import { StageBadge } from "@components/sales/StageBadge";
 import {
   convertLead,
   createFollowUp,
+  uploadFollowUpAttachment,
   getBookingStatus,
   getLeadHistory,
   getSalesLeadById,
@@ -41,9 +42,11 @@ import { DEFAULT_LEAD_TYPE } from "@config/salesLeadTypes";
 import { getBucketColors, getFollowUpDisplayState } from "@utils/leadScheduleBucket";
 import { isCalendarDateBeforeToday } from "@utils/calendarDay";
 import {
+  buildBookingBlockMessageFromItems,
   isClearingOverdueLead,
   normalizeBookingStatus
 } from "@utils/bookingStatusUtils";
+import { followUpSubmitToCreateBody } from "@utils/followUpCreateBody";
 import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { getStageColor } from "@theme/stageColors";
 import { useMutationFeedback } from "@hooks/useMutationFeedback";
@@ -73,7 +76,7 @@ export const LeadDetailScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { leadId } = route.params;
   const queryClient = useQueryClient();
-  const { canManageLeads, canCreateFollowUp } = usePermissions();
+  const { canManageLeads, canCreateFollowUp, canManageFollowUps } = usePermissions();
   const [activeTab, setActiveTab] = useState<LeadDetailTab>("followUps");
   const scrollRef = useRef<ScrollView>(null);
 
@@ -111,6 +114,7 @@ export const LeadDetailScreen: React.FC = () => {
     void queryClient.invalidateQueries({ queryKey: ["lead-history", leadId] });
     void queryClient.invalidateQueries({ queryKey: ["sales", "proposals", leadId] });
     void queryClient.invalidateQueries({ queryKey: ["sales-leads-booking-status"] });
+    void queryClient.invalidateQueries({ queryKey: ["sales-follow-ups", leadId] });
   }, [queryClient, leadId]);
 
   const toast = useAppToast();
@@ -150,19 +154,14 @@ export const LeadDetailScreen: React.FC = () => {
     mutationFn: async (payload: FollowUpFormSubmit) => {
       // createFollowUp updates lead.followUpAt and skips the booking guard when clearing
       // this overdue lead (today+). Matches web Schedule follow-up → Add to Activity.
-      await createFollowUp({
-        leadId,
-        type: payload.type,
-        dueAt: payload.dueAt,
-        notes: payload.notes
-      });
+      const created = await createFollowUp(followUpSubmitToCreateBody(payload, { leadId }));
+      if (payload.file && created?.id) {
+        await uploadFollowUpAttachment(created.id, payload.file);
+      }
     },
-    successMessage: "Follow-up added to Activity",
+    successMessage: "Follow-up saved",
     errorMessage: "Could not save follow-up",
-    onSuccess: () => {
-      invalidate();
-      setActiveTab("history");
-    }
+    onSuccess: invalidate
   });
 
   const handleSubmitFollowUp = useCallback(
@@ -171,22 +170,18 @@ export const LeadDetailScreen: React.FC = () => {
         toast.error("You do not have permission to log follow-ups");
         throw new Error("Missing follow-up permission");
       }
-      if (!payload.dueAt) {
-        toast.error("Follow up date is required");
-        throw new Error("Due date required");
-      }
-      // Client-side mirror of backend skip: clearing THIS overdue lead is always allowed.
+      // Logging an activity is today. There is no follow-up due date on the log.
       if (
         !leadIsOverdue &&
         otherOverdueItems.length > 0 &&
-        !isClearingOverdueLead(lead, payload.dueAt)
+        !isClearingOverdueLead(lead, new Date())
       ) {
-        toast.error(
-          "Update other overdue follow-up dates to today or later before booking on this lead."
-        );
+        toast.error(buildBookingBlockMessageFromItems(otherOverdueItems));
         throw new Error("Booking blocked by other overdue leads");
       }
       await logFollowUpMutation.mutateAsync(payload);
+      // Activity updates land on History (web parity). Start meeting stays on Follow-ups via Book flow.
+      setActiveTab("history");
     },
     [
       canCreateFollowUp,
@@ -395,7 +390,7 @@ export const LeadDetailScreen: React.FC = () => {
               { id: "details", label: "Details" },
               {
                 id: "history",
-                label: "Activity",
+                label: "History",
                 badge: historyItems.length || undefined
               }
             ]}
@@ -410,14 +405,20 @@ export const LeadDetailScreen: React.FC = () => {
                   items={otherOverdueItems}
                   variant="clearHint"
                   onOpenLead={id => navigation.push("LeadDetail", { leadId: id })}
+                  onOpenClient={id => navigation.navigate("ClientDetail", { clientId: id })}
                 />
               </View>
             ) : null}
             <LeadFollowUpsPanel
+              leadId={leadId}
+              companyName={lead.companyName}
               canManage={canCreateFollowUp && lead.status === "open"}
+              canStartCompleteMeeting={canManageFollowUps}
               isSubmitting={logFollowUpMutation.isPending}
               clearingOverdue={leadIsOverdue}
               onSubmitFollowUp={handleSubmitFollowUp}
+              onMeetingUpdateSaved={() => setActiveTab("history")}
+              onOpenVisit={id => navigation.navigate("SalesVisitDetail", { visitId: id })}
             />
           </>
         ) : null}
@@ -429,7 +430,7 @@ export const LeadDetailScreen: React.FC = () => {
                 <Text style={styles.blockTitle}>Client details</Text>
                 <Text style={styles.blockHint}>
                   Labels only — same as web. Schedule follow-ups on the Follow-ups tab; they appear under
-                  Activity.
+                  History.
                 </Text>
               </View>
               <LeadTypeBadge type={resolvedLeadType} compact />
@@ -440,7 +441,7 @@ export const LeadDetailScreen: React.FC = () => {
 
         {activeTab === "history" ? (
           <AppCard style={styles.tabCard}>
-            <Text style={styles.blockTitle}>Activity</Text>
+            <Text style={styles.blockTitle}>History</Text>
             <Text style={styles.blockHint}>
               Field edits, stage changes, proposals, and follow-ups.
             </Text>

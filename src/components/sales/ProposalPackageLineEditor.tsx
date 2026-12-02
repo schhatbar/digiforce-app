@@ -4,6 +4,7 @@ import { AppTextInput } from "@components/ui/AppTextInput";
 import {
   CLIENT_SERVICE_BILLING_FREQUENCIES,
   DEFAULT_CLIENT_SERVICE_BILLING_FREQUENCY,
+  billingFrequencyOptionLabel,
   normalizeClientBillingFrequency
 } from "@constants/clientServiceBilling";
 import {
@@ -155,7 +156,7 @@ export const ProposalPackageLineEditor: React.FC<ProposalPackageLineEditorProps>
             <Text style={styles.autoSum}>Monthly line sum: {formatInr(lineSum)}</Text>
           )}
 
-          <Text style={styles.freqLabel}>Billing frequency</Text>
+          <Text style={styles.freqLabel}>Billing</Text>
           <View style={styles.modeRow}>
             {CLIENT_SERVICE_BILLING_FREQUENCIES.map(f => (
               <Pressable
@@ -170,12 +171,16 @@ export const ProposalPackageLineEditor: React.FC<ProposalPackageLineEditorProps>
                     frequency === f && styles.modeChipTextActive
                   ]}
                 >
-                  {f}
+                  {billingFrequencyOptionLabel(f)}
                 </Text>
               </Pressable>
             ))}
           </View>
-          <Text style={styles.autoSum}>Period total: {formatInr(lineTotal)}</Text>
+          <Text style={styles.autoSum}>
+            {frequency === "One time"
+              ? `One-time total: ${formatInr(lineTotal)}`
+              : `Period total: ${formatInr(lineTotal)}`}
+          </Text>
 
           {(line.services || []).map((service, index) => (
             <View key={`${line._key}-svc-${index}`} style={styles.serviceRow}>

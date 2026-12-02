@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, Linking } from "react-native";
 import { useRoute, RouteProp } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppCard } from "@components/ui/AppCard";
+import { LabelValueRow } from "@components/ui/LabelValueRow";
 import { StatusChip } from "@components/ui/StatusChip";
 import { Tag as TagComponent } from "@components/ui/Tag";
 import { Avatar } from "@components/ui/Avatar";
@@ -75,13 +76,14 @@ export const ApplicationDetailsScreen: React.FC = () => {
               <StatusChip stage={stage} />
             </View>
           </View>
-          <View style={styles.meta}>
-            {candidate.email ? <Text style={styles.metaRow}>Email: {candidate.email}</Text> : null}
-            {candidate.phone ? <Text style={styles.metaRow}>Phone: {candidate.phone}</Text> : null}
-            {candidate.location ? <Text style={styles.metaRow}>Location: {candidate.location}</Text> : null}
-            {owner != null ? <Text style={styles.metaRow}>Owner: {owner.name}</Text> : null}
-            <Text style={styles.metaRow}>Status: {status}</Text>
-          </View>
+          <LabelValueRow label="Email" value={candidate.email} />
+          <LabelValueRow
+            label="Phone"
+            value={candidate.phone}
+          />
+          <LabelValueRow label="Location" value={candidate.location} />
+          {owner != null ? <LabelValueRow label="Owner" value={owner.name} /> : null}
+          <LabelValueRow label="Status" value={status} isLast />
           {tags.length > 0 ? (
             <View style={styles.tags}>
               {tags.map(tag => (
@@ -103,12 +105,17 @@ export const ApplicationDetailsScreen: React.FC = () => {
 
         <AppCard>
           <Text style={styles.sectionTitle}>Experience</Text>
-          {candidate.yearsOfExperience != null ? (
-            <Text style={styles.body}>Years of experience: {candidate.yearsOfExperience}</Text>
-          ) : null}
-          {candidate.currentCompany ? (
-            <Text style={styles.body}>Current company: {candidate.currentCompany}</Text>
-          ) : null}
+          <LabelValueRow
+            label="Years of experience"
+            value={
+              candidate.yearsOfExperience != null ? String(candidate.yearsOfExperience) : undefined
+            }
+          />
+          <LabelValueRow
+            label="Current company"
+            value={candidate.currentCompany}
+            isLast
+          />
         </AppCard>
       </ScreenScrollView>
     </ScreenLayout>
@@ -144,14 +151,6 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing(2)
   },
-  meta: {
-    marginBottom: theme.spacing(2)
-  },
-  metaRow: {
-    fontSize: 14,
-    color: theme.colors.text,
-    marginBottom: theme.spacing(1)
-  },
   tags: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -167,10 +166,5 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: theme.colors.text,
     marginBottom: theme.spacing(2)
-  },
-  body: {
-    fontSize: 14,
-    color: theme.colors.text,
-    marginBottom: theme.spacing(1)
   }
 });

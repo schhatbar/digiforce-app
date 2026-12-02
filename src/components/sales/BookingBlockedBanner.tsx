@@ -8,11 +8,16 @@ import { calendarDayKey, DEFAULT_APP_TIMEZONE } from "@utils/calendarDay";
 interface BookingBlockedBannerProps {
   items: BookingOverdueItem[];
   onOpenLead?: (leadId: string) => void;
+  onOpenClient?: (clientId: string) => void;
   /**
    * create — block new leads until overdue is cleared (default).
    * clearHint — on lead detail: other leads are overdue, but THIS lead can still be cleared.
    */
   variant?: "create" | "clearHint";
+  /** Drop outer horizontal margin when the parent already pads (list header / inbox). */
+  embedded?: boolean;
+  /** Replaces the default explanation. Create lead uses this to name the assignee rule. */
+  body?: string;
 }
 
 function formatDate(iso: string | null | undefined): string {
@@ -40,7 +45,10 @@ function formatDate(iso: string | null | undefined): string {
 export const BookingBlockedBanner: React.FC<BookingBlockedBannerProps> = ({
   items,
   onOpenLead,
-  variant = "create"
+  onOpenClient,
+  variant = "create",
+  embedded = false,
+  body: bodyOverride
 }) => {
   const count = items.length;
   const title = useMemo(() => {
@@ -49,14 +57,15 @@ export const BookingBlockedBanner: React.FC<BookingBlockedBannerProps> = ({
   }, [count]);
 
   const body =
-    variant === "clearHint"
-      ? "Open each overdue lead below and set Follow-up to today or later. Clearing an overdue lead is always allowed — other overdue dates do not block each other."
-      : "Open each overdue lead and set the follow-up to today or later before creating a new lead or booking on a lead that is already current.";
+    bodyOverride ||
+    (variant === "clearHint"
+      ? "Open each overdue lead below and log an activity update (or Complete meeting in DigiForce). Clearing an overdue booked meeting is always allowed."
+      : "Open each overdue lead and log an update or Complete meeting in DigiForce before creating a new lead or logging on a lead that is already current.");
 
   if (count === 0) return null;
 
   return (
-    <View style={styles.box}>
+    <View style={[styles.box, embedded && styles.boxEmbedded]}>
       <View style={styles.header}>
         <View style={styles.headerIcon}>
           <Ionicons name="alert-circle" size={20} color="#B91C1C" />
@@ -67,32 +76,40 @@ export const BookingBlockedBanner: React.FC<BookingBlockedBannerProps> = ({
         </View>
       </View>
 
-      {items.map(item => (
+      {items.map(item => {
+        const canOpenLead = Boolean(item.leadId && onOpenLead);
+        const canOpenClient = Boolean(!item.leadId && item.clientId && onOpenClient);
+        const canOpen = canOpenLead || canOpenClient;
+        return (
         <Pressable
           key={item.key}
-          style={({ pressed }) => [styles.row, pressed && onOpenLead && styles.rowPressed]}
-          onPress={() => onOpenLead?.(item.leadId)}
-          disabled={!onOpenLead}
+          style={({ pressed }) => [styles.row, pressed && canOpen && styles.rowPressed]}
+          onPress={() => {
+            if (item.leadId) onOpenLead?.(item.leadId);
+            else if (item.clientId) onOpenClient?.(item.clientId);
+          }}
+          disabled={!canOpen}
           accessibilityRole="button"
-          accessibilityLabel={`Open overdue lead ${item.companyName}`}
+          accessibilityLabel={`Open overdue ${item.leadId ? "lead" : "client"} ${item.companyName}`}
         >
           <View style={styles.rowMain}>
             <Text style={styles.rowCompany} numberOfLines={1}>
               {item.companyName}
             </Text>
             <Text style={styles.rowMeta}>
-              {item.source === "followUp" ? "Follow-up task" : "Lead follow-up"} · due{" "}
+              {item.source === "followUp" ? "Booked meeting" : "Lead"} · due{" "}
               {formatDate(item.followUpAt)}
             </Text>
           </View>
-          {onOpenLead ? (
+          {canOpen ? (
             <View style={styles.openBtn}>
               <Text style={styles.openBtnText}>Open</Text>
               <Ionicons name="chevron-forward" size={14} color="#B91C1C" />
             </View>
           ) : null}
         </Pressable>
-      ))}
+        );
+      })}
     </View>
   );
 };
@@ -106,6 +123,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#FEF2F2",
     borderWidth: 1,
     borderColor: "#FECACA"
+  },
+  boxEmbedded: {
+    marginHorizontal: 0
   },
   header: {
     flexDirection: "row",

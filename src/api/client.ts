@@ -1,6 +1,8 @@
 import axios, { AxiosError } from "axios";
 import { getApiBaseUrl } from "@config/env";
 import { getAuthToken } from "@utils/tokenStorage";
+import { sanitizeBookingBlockMessage } from "@utils/bookingBlockToast";
+import { logApiError } from "@utils/errorLogger";
 
 export const apiClient = axios.create({
   baseURL: getApiBaseUrl(),
@@ -26,7 +28,10 @@ apiClient.interceptors.request.use(async config => {
 
 apiClient.interceptors.response.use(
   response => response,
-  error => Promise.reject(error)
+  error => {
+    logApiError(error);
+    return Promise.reject(error);
+  }
 );
 
 export async function getStoredToken(): Promise<string | null> {
@@ -62,12 +67,12 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
       );
     }
     if (message) {
-      return message;
+      return sanitizeBookingBlockMessage(message);
     }
   }
 
   if (error instanceof Error && error.message) {
-    return error.message;
+    return sanitizeBookingBlockMessage(error.message);
   }
 
   return fallback;

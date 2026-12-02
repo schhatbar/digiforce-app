@@ -31,6 +31,16 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     route: "PortalOverview"
   },
   {
+    id: "booked-meeting-activity",
+    label: "Booked meeting activity",
+    sectionId: "dashboard",
+    sectionTitle: null,
+    permissions: ["sales.followUps.manage", "sales.leads.view", "sales.dashboard.view"],
+    icon: "calendar-outline",
+    implemented: true,
+    route: "BookedMeetingDashboard"
+  },
+  {
     id: "recruitment-dashboard",
     label: "Recruitment Dashboard",
     sectionId: "dashboard",
@@ -232,6 +242,24 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     icon: "clipboard-outline",
     implemented: true,
     route: "TasksList"
+  },
+  {
+    id: "policies",
+    label: "Policies",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permissions: [
+      "policies.view",
+      "policies.create",
+      "policies.update",
+      "policies.replace",
+      "policies.opens.view",
+      "policies.delete",
+      "policies.manage"
+    ],
+    icon: "document-text-outline",
+    implemented: true,
+    route: "PoliciesScreen"
   },
   {
     id: "timesheets",

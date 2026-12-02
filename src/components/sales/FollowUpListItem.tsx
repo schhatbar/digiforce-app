@@ -2,31 +2,51 @@ import React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppCard } from "@components/ui/AppCard";
+import { MeetingVisitActionButtons } from "@components/sales/MeetingVisitActionButtons";
+import { SalesVisitStatusChip } from "@components/sales/SalesVisitStatusChip";
 import { formatFollowUpType, formatLeadDateTime } from "@config/salesSpanco";
+import { isManualCompleteAllowed, requiresOnSiteGps } from "@utils/salesMeetingVisit";
 import { theme } from "@theme/theme";
 import type { SalesFollowUp } from "@types/domain";
 
 interface FollowUpListItemProps {
   followUp: SalesFollowUp;
   onComplete?: () => void;
+  onStartMeeting?: () => void;
+  onCompleteMeeting?: () => void;
+  onEndMeetingManual?: () => void;
+  onOpenMap?: () => void;
   canComplete?: boolean;
   completing?: boolean;
+  startingMeeting?: boolean;
+  completingMeeting?: boolean;
+  endingMeetingManual?: boolean;
 }
 
 const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   call: "call-outline",
   meeting: "people-outline",
   online_meeting: "videocam-outline",
-  other: "ellipsis-horizontal-circle-outline"
+  other: "ellipsis-horizontal-circle-outline",
+  feedback: "chatbubble-ellipses-outline"
 };
 
 export const FollowUpListItem: React.FC<FollowUpListItemProps> = ({
   followUp,
   onComplete,
+  onStartMeeting,
+  onCompleteMeeting,
+  onEndMeetingManual,
+  onOpenMap,
   canComplete = false,
-  completing = false
+  completing = false,
+  startingMeeting = false,
+  completingMeeting = false,
+  endingMeetingManual = false
 }) => {
   const isDone = followUp.completedAt != null && followUp.completedAt !== "";
+  const onSite = requiresOnSiteGps(followUp);
+  const visitStatus = followUp.visitStatus || (onSite ? "not_started" : null);
   const icon = TYPE_ICONS[followUp.type] ?? TYPE_ICONS.other;
 
   return (
@@ -47,20 +67,62 @@ export const FollowUpListItem: React.FC<FollowUpListItemProps> = ({
         <View style={styles.content}>
           <View style={styles.titleRow}>
             <Text style={styles.type}>{formatFollowUpType(followUp.type)}</Text>
-            <View style={[styles.statusPill, isDone ? styles.statusDone : styles.statusOpen]}>
-              <Text style={[styles.statusText, isDone && styles.statusTextDone]}>
-                {isDone ? "Done" : "Open"}
-              </Text>
-            </View>
+            {onSite ? (
+              <SalesVisitStatusChip status={visitStatus} />
+            ) : (
+              <View style={[styles.statusPill, isDone ? styles.statusDone : styles.statusOpen]}>
+                <Text style={[styles.statusText, isDone && styles.statusTextDone]}>
+                  {isDone ? "Done" : "Open"}
+                </Text>
+              </View>
+            )}
           </View>
           <Text style={styles.due}>
             {isDone ? "Completed" : "Due"} · {formatLeadDateTime(followUp.dueAt)}
           </Text>
+          {followUp.startAddress ? (
+            <Text style={styles.meta}>
+              {visitStatus === "completed_on_site" ? "On site · " : "Started · "}
+              {followUp.startAddress}
+              {followUp.endDistanceMeters != null
+                ? ` · ${Math.round(followUp.endDistanceMeters)}m from start`
+                : ""}
+            </Text>
+          ) : null}
           {followUp.notes ? <Text style={styles.notes}>{followUp.notes}</Text> : null}
           {followUp.assignedTo?.name ? (
             <Text style={styles.meta}>Assigned: {followUp.assignedTo.name}</Text>
           ) : null}
-          {!isDone && canComplete && onComplete ? (
+          {onSite && visitStatus === "in_meeting" ? (
+            <Text style={styles.recording}>
+              {isManualCompleteAllowed(followUp)
+                ? "A manager allowed End meeting from anywhere. Type the location, or Complete meeting if you are still within 200m of the start pin."
+                : "Recording travel path. Complete meeting must be within 200m of the start pin. A selfie with the client is optional."}
+            </Text>
+          ) : null}
+          <MeetingVisitActionButtons
+            visitStatus={visitStatus}
+            canAct={onSite && canComplete}
+            manualEndAllowed={isManualCompleteAllowed(followUp)}
+            onStartMeeting={onStartMeeting}
+            onCompleteMeeting={onCompleteMeeting}
+            onEndMeetingManual={onEndMeetingManual}
+            startingMeeting={startingMeeting}
+            completingMeeting={completingMeeting}
+            endingMeetingManual={endingMeetingManual}
+          />
+          {onSite && followUp.startLatitude != null && onOpenMap ? (
+            <Pressable
+              onPress={onOpenMap}
+              style={({ pressed }) => [styles.mapBtn, pressed && styles.markDoneBtnPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="View meeting map"
+            >
+              <Ionicons name="map-outline" size={16} color={theme.colors.primaryDark} />
+              <Text style={styles.mapBtnText}>View map</Text>
+            </Pressable>
+          ) : null}
+          {!onSite && !isDone && canComplete && onComplete ? (
             <Pressable
               onPress={onComplete}
               disabled={completing}
@@ -166,6 +228,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.colors.textSecondary
   },
+  recording: {
+    marginTop: theme.spacing(1),
+    fontSize: 12,
+    color: "#1E40AF",
+    fontWeight: "600"
+  },
   markDoneBtn: {
     marginTop: theme.spacing(2),
     alignSelf: "flex-start",
@@ -178,6 +246,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primaryLight,
     borderWidth: 1,
     borderColor: `${theme.colors.primary}55`
+  },
+  mapBtn: {
+    marginTop: theme.spacing(1),
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: theme.spacing(1)
+  },
+  mapBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: theme.colors.primaryDark
   },
   markDoneBtnPressed: {
     opacity: 0.85

@@ -1,8 +1,19 @@
 import { getCompanyWebsiteError } from "./websiteValidation";
 
 export const BRIEF_SUMMARY_MIN_LENGTH = 200;
-export const CALLING_FEEDBACK_MIN_LENGTH = 200;
 export const FOLLOW_UP_NOTES_MIN_LENGTH = 200;
+export const GENERAL_FOLLOW_UP_NOTES_MIN_LENGTH = 1;
+export const BOOKED_MEETING_NOTES_MIN_LENGTH = 1;
+
+export function followUpNotesMinLength({
+  type,
+  bookedMeeting
+}: { type?: string | null; bookedMeeting?: boolean } = {}): number {
+  if (bookedMeeting) return BOOKED_MEETING_NOTES_MIN_LENGTH;
+  const kind = String(type || "");
+  if (kind === "meeting" || kind === "online_meeting") return FOLLOW_UP_NOTES_MIN_LENGTH;
+  return GENERAL_FOLLOW_UP_NOTES_MIN_LENGTH;
+}
 
 export function getBriefSummaryError(
   value: string | null | undefined,
@@ -26,22 +37,39 @@ export function getCallingFeedbackError(
   if (!text) {
     return required ? "Calling feedback is required" : null;
   }
-  if (text.length < CALLING_FEEDBACK_MIN_LENGTH) {
-    return `Calling feedback must be at least ${CALLING_FEEDBACK_MIN_LENGTH} characters (${text.length}/${CALLING_FEEDBACK_MIN_LENGTH})`;
-  }
   return null;
 }
 
 export function getFollowUpNotesError(
   value: string | null | undefined,
-  { required = true }: { required?: boolean } = {}
+  {
+    required = true,
+    minLength = FOLLOW_UP_NOTES_MIN_LENGTH,
+    label = "Follow-up update"
+  }: { required?: boolean; minLength?: number; label?: string } = {}
 ): string | null {
   const text = value != null ? String(value).trim() : "";
   if (!text) {
-    return required ? "Follow-up update is required" : null;
+    return required ? `${label} is required` : null;
   }
-  if (text.length < FOLLOW_UP_NOTES_MIN_LENGTH) {
-    return `Follow-up update must be at least ${FOLLOW_UP_NOTES_MIN_LENGTH} characters (${text.length}/${FOLLOW_UP_NOTES_MIN_LENGTH})`;
+  if (text.length < minLength) {
+    return `${label} must be at least ${minLength} characters (${text.length}/${minLength})`;
+  }
+  return null;
+}
+
+/** Past date/time (including earlier today) is not allowed. */
+export function getFutureDateTimeError(
+  value: Date | string | null | undefined,
+  { required = true, label = "Date and time" }: { required?: boolean; label?: string } = {}
+): string | null {
+  if (value == null || value === "") {
+    return required ? `${label} is required` : null;
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return `${label} is invalid`;
+  if (d.getTime() <= Date.now()) {
+    return `${label} must be in the future (past date or time is not allowed)`;
   }
   return null;
 }

@@ -58,6 +58,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "600",
-    textAlign: "center"
+    textAlign: "center",
+    flexWrap: "wrap"
   }
 });

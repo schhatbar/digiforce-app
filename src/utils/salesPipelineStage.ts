@@ -2,7 +2,7 @@ import { SPANCO_STAGES, STAGE_LABELS } from "@config/salesSpanco";
 import type { SpancoStage } from "@types/domain";
 
 /**
- * Closure + terminal stages — follow-up overdue rules do not apply.
+ * Closure + terminal stages — used for stage-lock hints.
  * Stage transitions are always forward-only for every SPANCO stage.
  */
 export const NO_REGRESS_FROM_STAGES: SpancoStage[] = [
@@ -11,7 +11,23 @@ export const NO_REGRESS_FROM_STAGES: SpancoStage[] = [
   "ORDER_LOST"
 ];
 
-export const OVERDUE_FOLLOW_UP_EXEMPT_STAGES = NO_REGRESS_FROM_STAGES;
+/** Follow-up overdue rules do not apply (Suspect is still a list, not a chase). */
+export const OVERDUE_FOLLOW_UP_EXEMPT_STAGES: SpancoStage[] = [
+  "SUSPECT",
+  "CLOSURE",
+  "ORDER_WON",
+  "ORDER_LOST"
+];
+
+const LEGACY_PIPELINE_TO_SPANCO: Record<string, SpancoStage> = {
+  NEW_LEAD: "SUSPECT",
+  CONTACTED: "PROSPECT",
+  QUALIFIED: "APPROACH",
+  PROPOSAL_SENT: "NEGOTIATION",
+  LOST: "ORDER_LOST",
+  ORDER: "ORDER_WON",
+  ANALYSIS: "APPROACH"
+};
 
 export function isOverdueFollowUpApplicable(stage: string | undefined | null): boolean {
   const normalized = normalizeLeadStage(stage);
@@ -22,8 +38,9 @@ export function isOverdueFollowUpApplicable(stage: string | undefined | null): b
 export function normalizeLeadStage(stage: string | undefined | null): SpancoStage | null {
   const s = String(stage ?? "")
     .trim()
-    .toUpperCase() as SpancoStage;
-  return SPANCO_STAGES.includes(s) ? s : null;
+    .toUpperCase();
+  if (SPANCO_STAGES.includes(s as SpancoStage)) return s as SpancoStage;
+  return LEGACY_PIPELINE_TO_SPANCO[s] ?? null;
 }
 
 export function getPipelineStageIndex(stage: string | undefined | null): number {

@@ -13,6 +13,9 @@ export type RootStackParamList = {
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   PortalOverview: undefined;
   SalesLeadsList: { stage?: string; assignedUserId?: string } | undefined;
+  SalesVisitDetail: { visitId: string };
+  SalesOnSiteVisits: undefined;
+  BookedMeetingDashboard: undefined;
   LeadDetail: { leadId: string };
   CreateLead: undefined;
   ClientsList: undefined;
@@ -47,11 +50,13 @@ export type RootStackParamList = {
   MyLeavesScreen: undefined;
   MyPayslipsScreen: undefined;
   TasksList: undefined;
+  PoliciesScreen: undefined;
   TimesheetsScreen: undefined;
   MyReviewsScreen: undefined;
   TeamReviewsScreen: undefined;
   MyPointsScreen: undefined;
   MyInternOnboarding: undefined;
+  NotificationsList: undefined;
   ProposalsList: undefined;
   ProposalDetail: { proposalId: string };
   CreateEditProposal: { proposalId?: string; leadId?: string } | undefined;

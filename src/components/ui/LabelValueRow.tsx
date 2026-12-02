@@ -1,40 +1,51 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { displayText } from "@utils/displayValue";
 import { theme } from "@theme/theme";
 
 interface LabelValueRowProps {
   label: string;
-  value: string;
+  value?: string | null | unknown;
   isLast?: boolean;
   onValuePress?: () => void;
+  /** inline = lead/client detail row; stacked = form read-only (no input box). */
+  layout?: "inline" | "stacked";
 }
 
-/** Read-only label + value row (no input-style box). */
+/** Read-only label + value (no input-style box). */
 export const LabelValueRow: React.FC<LabelValueRowProps> = ({
   label,
   value,
   isLast = false,
-  onValuePress
+  onValuePress,
+  layout = "inline"
 }) => {
-  const canPress = onValuePress != null && value !== "—" && value.trim() !== "";
+  const text = displayText(value);
+  const canPress = onValuePress != null && text !== "—";
+  const stacked = layout === "stacked";
 
   const valueNode = canPress ? (
     <Pressable
-      style={styles.valuePressable}
+      style={stacked ? styles.stackedValuePressable : styles.valuePressable}
       onPress={onValuePress}
       accessibilityRole="link"
-      accessibilityLabel={`Phone actions for ${value}`}
+      accessibilityLabel={`${label}: ${text}`}
       hitSlop={8}
     >
-      <Text style={[styles.value, styles.valueLink]}>{value}</Text>
+      <Text style={[styles.value, stacked && styles.stackedValue, styles.valueLink]}>{text}</Text>
     </Pressable>
   ) : (
-    <Text style={[styles.value, styles.valueFlex]}>{value}</Text>
+    <Text style={[styles.value, stacked ? styles.stackedValue : styles.valueFlex]}>{text}</Text>
   );
 
   return (
-    <View style={[styles.row, !isLast && styles.rowBorder]}>
-      <Text style={styles.label}>{label}</Text>
+    <View
+      style={[
+        stacked ? styles.stacked : styles.row,
+        !isLast && (stacked ? styles.stackedGap : styles.rowBorder)
+      ]}
+    >
+      <Text style={[styles.label, stacked && styles.stackedLabel]}>{label}</Text>
       {valueNode}
     </View>
   );
@@ -51,6 +62,26 @@ const styles = StyleSheet.create({
   rowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border
+  },
+  stacked: {
+    alignItems: "stretch"
+  },
+  stackedGap: {
+    marginBottom: theme.spacing(3)
+  },
+  stackedLabel: {
+    paddingTop: 0,
+    marginBottom: theme.spacing(0.5)
+  },
+  stackedValue: {
+    flex: 0,
+    textAlign: "left",
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "500"
+  },
+  stackedValuePressable: {
+    alignSelf: "flex-start"
   },
   label: {
     flexShrink: 0,

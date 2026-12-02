@@ -365,6 +365,7 @@ export const CreateEditProposalScreen: React.FC = () => {
             value={validUntil}
             onChange={setValidUntil}
             minimumDate={parseValidUntilDate(minValidUntilIsoDate()) ?? undefined}
+            readOnly={needsReopen}
           />
           <Text style={styles.validityHint}>
             Default validity is {linkValidityDays} days from today.

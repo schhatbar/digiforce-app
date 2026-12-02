@@ -78,7 +78,7 @@ function buildPatchLeadBody(draft: LeadActivityFieldsValue) {
 
 /** Close open past-due follow-up tasks so a reschedule actually clears the booking block. */
 async function completeOverdueOpenFollowUps(leadId: string): Promise<void> {
-  const existing = await listFollowUps(leadId);
+  const existing = await listFollowUps({ leadId });
   const overdueOpen = existing.filter(
     fu =>
       (fu.completedAt == null || fu.completedAt === "") &&
@@ -87,6 +87,7 @@ async function completeOverdueOpenFollowUps(leadId: string): Promise<void> {
   );
 
   for (const fu of overdueOpen) {
+    if (fu.type === "meeting") continue;
     await completeFollowUp(fu.id, {
       outcome: "completed",
       notes: "Auto-completed after follow-up date was rescheduled"
@@ -150,9 +151,11 @@ export async function saveActivityWithFollowUps({
       dueAt: activityDate,
       notes: activityNotes || undefined
     });
-    await completeFollowUp(created.id, {
-      outcome: "completed",
-      notes: activityNotes || undefined
-    });
+    if (followUpType !== "meeting") {
+      await completeFollowUp(created.id, {
+        outcome: "completed",
+        notes: activityNotes || undefined
+      });
+    }
   }
 }

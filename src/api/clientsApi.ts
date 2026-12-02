@@ -11,6 +11,8 @@ export interface Client {
   phone?: string;
   status?: string;
   serviceType?: string;
+  code?: string;
+  categoryName?: string;
 }
 
 export interface ClientsListParams {
@@ -18,6 +20,14 @@ export interface ClientsListParams {
   limit?: number;
   search?: string;
   status?: string;
+}
+
+export interface ClientsListSummary {
+  total: number;
+  draft: number;
+  active: number;
+  inactive: number;
+  onHold: number;
 }
 
 export interface ClientFeedbackEntry {
@@ -62,6 +72,16 @@ function mapClientFeedbackEntry(row: unknown): ClientFeedbackEntry {
 
 function mapClient(raw: Record<string, unknown>): Client {
   const id = raw._id ?? raw.id;
+  const category = raw.categoryId as Record<string, unknown> | string | null | undefined;
+  let categoryName: string | undefined;
+  if (category && typeof category === "object") {
+    categoryName =
+      category.name != null
+        ? String(category.name)
+        : category.code != null
+          ? String(category.code)
+          : undefined;
+  }
   return {
     id: String(id),
     companyName: String(raw.companyName ?? "Client"),
@@ -69,21 +89,32 @@ function mapClient(raw: Record<string, unknown>): Client {
     email: raw.email != null ? String(raw.email) : undefined,
     phone: raw.phone != null ? String(raw.phone) : undefined,
     status: raw.status != null ? String(raw.status) : undefined,
-    serviceType: raw.serviceType != null ? String(raw.serviceType) : undefined
+    serviceType: raw.serviceType != null ? String(raw.serviceType) : undefined,
+    code: raw.code != null ? String(raw.code) : undefined,
+    categoryName
   };
 }
 
 export async function listClients(params?: ClientsListParams): Promise<{
   clients: Client[];
   total: number;
+  summary: ClientsListSummary;
 }> {
   const response = await apiClient.get("/clients", { params });
   const data = unwrapApiData<{
     clients?: unknown[];
     pagination?: { total?: number };
+    summary?: Partial<ClientsListSummary>;
   }>(response.data);
   const clients = (data.clients ?? []).map(row => mapClient(row as Record<string, unknown>));
-  return { clients, total: data.pagination?.total ?? clients.length };
+  const summary: ClientsListSummary = {
+    total: Number(data.summary?.total) || clients.length,
+    draft: Number(data.summary?.draft) || 0,
+    active: Number(data.summary?.active) || 0,
+    inactive: Number(data.summary?.inactive) || 0,
+    onHold: Number(data.summary?.onHold) || 0
+  };
+  return { clients, total: data.pagination?.total ?? clients.length, summary };
 }
 
 export async function getClient(id: string): Promise<Client & { feedbackCount?: number }> {

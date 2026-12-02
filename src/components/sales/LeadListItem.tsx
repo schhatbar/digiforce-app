@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppCard } from "@components/ui/AppCard";
 import { StageBadge } from "@components/sales/StageBadge";
 import { LeadTypeBadge } from "@components/sales/LeadTypeBadge";
+import { OverdueMeetingVisitActions } from "@components/sales/MeetingVisitActionButtons";
 import { formatMeetingMode } from "@config/salesLeadMeetingModes";
 import { formatLeadDateTime } from "@config/salesSpanco";
 import { formatAssigneesDisplay } from "@utils/mapSales";
@@ -13,6 +14,7 @@ import {
   type LeadListTab,
   type LeadScheduleBucket
 } from "@utils/leadScheduleBucket";
+import { requiresOnSiteGps } from "@utils/salesMeetingVisit";
 import { getLeadCity } from "@utils/leadCityFilter";
 import { getStageColor } from "@theme/stageColors";
 import { theme } from "@theme/theme";
@@ -27,6 +29,10 @@ interface LeadListItemProps {
   scheduleFollowUpAt?: string | null;
   /** Tap city row to filter the list by that city. */
   onCityPress?: (city: string) => void;
+  /** Start / Complete GPS on overdue booked meetings (sales.followUps.manage). */
+  canStartOverdueMeeting?: boolean;
+  onOverdueMeetingChanged?: () => void;
+  onOverdueMeetingCompleted?: () => void;
 }
 
 function truncate(text: string | null | undefined, max = 72): string | null {
@@ -115,12 +121,16 @@ export const LeadListItem: React.FC<LeadListItemProps> = ({
   onPress,
   listTab,
   scheduleFollowUpAt,
-  onCityPress
+  onCityPress,
+  canStartOverdueMeeting = false,
+  onOverdueMeetingChanged,
+  onOverdueMeetingCompleted
 }) => {
   const isMeeting = lead.leadType === "meeting";
   const executive = formatAssigneesDisplay(lead);
   const stageColors = getStageColor(lead.stage);
-  const followUpAt = scheduleFollowUpAt ?? lead.followUpAt ?? null;
+  const followUpAt =
+    scheduleFollowUpAt ?? lead.bookedMeetingOverdueAt ?? lead.followUpAt ?? null;
   const followUpState = useMemo(
     () => getFollowUpDisplayState(followUpAt, lead.stage),
     [followUpAt, lead.stage]
@@ -166,17 +176,30 @@ export const LeadListItem: React.FC<LeadListItemProps> = ({
   const showUnsetChip =
     followUpState.bucket === "unset" && listTab === "leads" && followUpState.chipLabel === "Unset";
 
+  const overdueMeeting = lead.overdueBookedMeeting;
+  const showOverdueGps =
+    followUpState.isOverdue &&
+    canStartOverdueMeeting &&
+    overdueMeeting != null &&
+    requiresOnSiteGps(overdueMeeting) &&
+    !overdueMeeting.completedAt;
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [pressed && styles.pressed]}>
-      <AppCard
-        style={[
-          styles.card,
-          {
-            borderLeftColor: followUpState.isOverdue ? theme.colors.error : stageColors.accent,
-            backgroundColor: cardTint
-          },
-          followUpState.isOverdue && styles.cardOverdue
-        ]}
+    <AppCard
+      style={[
+        styles.card,
+        {
+          borderLeftColor: followUpState.isOverdue ? theme.colors.error : stageColors.accent,
+          backgroundColor: cardTint
+        },
+        followUpState.isOverdue && styles.cardOverdue
+      ]}
+    >
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={lead.companyName}
       >
         {followUpState.isOverdue ? (
           <View style={styles.overdueBanner}>
@@ -184,9 +207,11 @@ export const LeadListItem: React.FC<LeadListItemProps> = ({
               <Ionicons name="alert-circle" size={18} color={theme.colors.error} />
             </View>
             <View style={styles.overdueBannerText}>
-              <Text style={styles.overdueBannerTitle}>Follow-up overdue</Text>
+              <Text style={styles.overdueBannerTitle}>Booked meeting overdue</Text>
               <Text style={styles.overdueBannerSub}>
-                Tap to open {lead.companyName} and reschedule
+                {showOverdueGps
+                  ? "Start meeting at the premises, then complete. Or tap the card to open the lead."
+                  : `Tap to open ${lead.companyName} and log an update`}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={theme.colors.error} />
@@ -302,8 +327,15 @@ export const LeadListItem: React.FC<LeadListItemProps> = ({
             </Text>
           </View>
         ) : null}
-      </AppCard>
-    </Pressable>
+      </Pressable>
+      {showOverdueGps && overdueMeeting ? (
+        <OverdueMeetingVisitActions
+          followUp={overdueMeeting}
+          onChanged={onOverdueMeetingChanged}
+          onCompleted={() => onOverdueMeetingCompleted?.()}
+        />
+      ) : null}
+    </AppCard>
   );
 };
 
