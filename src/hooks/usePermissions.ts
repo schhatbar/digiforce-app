@@ -103,6 +103,8 @@ export function usePermissions() {
     canViewClientCredentials: can("clients.credentials.view"),
     canManageClientCredentials: can("clients.credentials.manage"),
     canRevealClientCredentials: can("clients.credentials.reveal"),
+    /** Same as the API: clients.update also allows payment links. */
+    canManageClientPaymentLinks: canAny(["clients.paymentLinks.manage", "clients.update"]),
     canViewMarketing: can("ads.portfolios.view"),
     canViewClientFeedbackDashboard: can("clientFeedbackDashboard.view"),
     canViewSalesHub: canAny(SALES_HUB_KEYS),

@@ -22,6 +22,7 @@ import { ScreenLayout } from "@components/ui/ScreenLayout";
 import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { ClientCredentialsSection } from "@components/clients/ClientCredentialsSection";
 import { ClientMeetingsPanel } from "@components/clients/ClientMeetingsPanel";
+import { ClientPaymentLinksPanel } from "@components/clients/ClientPaymentLinksPanel";
 import type { FollowUpFormSubmit } from "@components/sales/FollowUpForm";
 import { EntityHistoryTimeline } from "@components/history/EntityHistoryTimeline";
 import { ActivityHistoryFilters } from "@components/history/ActivityHistoryFilters";
@@ -36,7 +37,7 @@ import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { theme } from "@theme/theme";
 import { useAppToast } from "@hooks/useAppToast";
 
-type ClientDetailTab = "details" | "meetings" | "history";
+type ClientDetailTab = "details" | "meetings" | "payments" | "history";
 
 const CLIENT_HISTORY_FILTERS = [
   { id: "all", label: "All" },
@@ -129,6 +130,7 @@ export const ClientDetailScreen: React.FC = () => {
     canViewClientCredentials,
     canManageClientCredentials,
     canRevealClientCredentials,
+    canManageClientPaymentLinks,
     canCreateFollowUp,
     canManageFollowUps
   } = usePermissions();
@@ -248,6 +250,7 @@ export const ClientDetailScreen: React.FC = () => {
             options={[
               { id: "details", label: "Details" },
               { id: "meetings", label: "Meetings" },
+              ...(canManageClientPaymentLinks ? [{ id: "payments", label: "Payments" }] : []),
               {
                 id: "history",
                 label: "Activity",
@@ -359,6 +362,14 @@ export const ClientDetailScreen: React.FC = () => {
             }}
             onMeetingUpdateSaved={() => setActiveTab("history")}
             onOpenVisit={id => navigation.navigate("SalesVisitDetail", { visitId: id })}
+          />
+        ) : null}
+
+        {activeTab === "payments" && canManageClientPaymentLinks ? (
+          <ClientPaymentLinksPanel
+            clientId={clientId}
+            clientEmail={data?.email}
+            canManage={canManageClientPaymentLinks}
           />
         ) : null}
 
