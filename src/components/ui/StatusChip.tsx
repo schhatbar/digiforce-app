@@ -19,7 +19,17 @@ const STATUS_COLORS: Record<string, string> = {
   screening: "#7C3AED",
   interview: "#0D9488",
   offer: "#F59E0B",
-  hired: "#059669"
+  hired: "#059669",
+  // quotations and sales orders (server labels)
+  draft: "#64748B",
+  sent: "#2563EB",
+  accepted: "#059669",
+  "turned down": "#DC2626",
+  expired: "#D97706",
+  cancelled: "#6B7280",
+  confirmed: "#2563EB",
+  "partly dispatched": "#D97706",
+  dispatched: "#059669"
 };
 
 const APPLICATION_STAGE_COLORS: Record<ApplicationStage, string> = {

@@ -23,6 +23,7 @@ import { LeadFollowUpsPanel } from "@components/sales/LeadFollowUpsPanel";
 import type { FollowUpFormSubmit } from "@components/sales/FollowUpForm";
 import { LeadClientDetailsReadout } from "@components/sales/LeadClientDetailsReadout";
 import { LeadProposalsPanel } from "@components/sales/LeadProposalsPanel";
+import { CustomerSalesPanel } from "@components/sales/CustomerSalesPanel";
 import { StageBadge } from "@components/sales/StageBadge";
 import {
   convertLead,
@@ -461,6 +462,10 @@ export const LeadDetailScreen: React.FC = () => {
             leadEmail={lead.email}
             leadPhone={lead.phone}
           />
+        </View>
+
+        <View style={styles.proposalsSection}>
+          <CustomerSalesPanel leadId={leadId} customerName={lead.companyName || lead.contactName} />
         </View>
       </KeyboardAwareScrollView>
     </ScreenLayout>

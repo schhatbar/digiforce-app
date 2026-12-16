@@ -30,6 +30,13 @@ import { ProposalsListScreen } from "@screens/sales/ProposalsListScreen";
 import { ProposalDetailScreen } from "@screens/sales/ProposalDetailScreen";
 import { CreateEditProposalScreen } from "@screens/sales/CreateEditProposalScreen";
 import { SendProposalScreen } from "@screens/sales/SendProposalScreen";
+import { ProductsListScreen } from "@screens/sales/ProductsListScreen";
+import { ProductDetailScreen } from "@screens/sales/ProductDetailScreen";
+import { QuotationsListScreen } from "@screens/sales/QuotationsListScreen";
+import { QuotationDetailScreen } from "@screens/sales/QuotationDetailScreen";
+import { CreateQuotationScreen } from "@screens/sales/CreateQuotationScreen";
+import { SalesOrdersListScreen } from "@screens/sales/SalesOrdersListScreen";
+import { SalesOrderDetailScreen } from "@screens/sales/SalesOrderDetailScreen";
 import { MarketingPortfoliosScreen } from "@screens/sales/MarketingPortfoliosScreen";
 import { PortfolioDetailScreen } from "@screens/sales/PortfolioDetailScreen";
 import { HrHubScreen } from "@screens/hr/HrHubScreen";
@@ -235,6 +242,10 @@ export const AppNavigator: React.FC = () => {
     canCreateProposal,
     canUpdateProposal,
     canSendProposal,
+    canViewProducts,
+    canViewQuotations,
+    canCreateQuotation,
+    canViewSalesOrders,
     canViewClients,
     canCreateClients,
     canViewMarketing,
@@ -330,6 +341,27 @@ export const AppNavigator: React.FC = () => {
               {canSendProposal
                 ? stack("SendProposal", SendProposalScreen, "Send proposal", false)
                 : null}
+            </>
+          ) : null}
+          {canViewProducts ? (
+            <>
+              {stack("ProductsList", ProductsListScreen, "Products", false)}
+              {stack("ProductDetail", ProductDetailScreen, "Product", false)}
+            </>
+          ) : null}
+          {canViewQuotations ? (
+            <>
+              {stack("QuotationsList", QuotationsListScreen, "Quotations", false)}
+              {stack("QuotationDetail", QuotationDetailScreen, "Quotation", false)}
+              {canCreateQuotation
+                ? stack("CreateQuotation", CreateQuotationScreen, "New quotation", false)
+                : null}
+            </>
+          ) : null}
+          {canViewSalesOrders ? (
+            <>
+              {stack("SalesOrdersList", SalesOrdersListScreen, "Sales orders", false)}
+              {stack("SalesOrderDetail", SalesOrderDetailScreen, "Sales order", false)}
             </>
           ) : null}
           {canViewClients ? (

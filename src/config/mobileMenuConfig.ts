@@ -71,6 +71,36 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     route: "ProposalsList"
   },
   {
+    id: "products",
+    label: "Products",
+    sectionId: "sales",
+    sectionTitle: "Sales",
+    permission: "products.view",
+    icon: "pricetags-outline",
+    implemented: true,
+    route: "ProductsList"
+  },
+  {
+    id: "quotations",
+    label: "Quotations",
+    sectionId: "sales",
+    sectionTitle: "Sales",
+    permission: "quotations.view",
+    icon: "document-attach-outline",
+    implemented: true,
+    route: "QuotationsList"
+  },
+  {
+    id: "sales-orders",
+    label: "Sales orders",
+    sectionId: "sales",
+    sectionTitle: "Sales",
+    permission: "orders.view",
+    icon: "cart-outline",
+    implemented: true,
+    route: "SalesOrdersList"
+  },
+  {
     id: "ovp",
     label: "Order verification (OVP)",
     sectionId: "sales",
