@@ -23,6 +23,7 @@ import { SegmentedTabs } from "@components/ui/SegmentedTabs";
 import { ClientCredentialsSection } from "@components/clients/ClientCredentialsSection";
 import { ClientMeetingsPanel } from "@components/clients/ClientMeetingsPanel";
 import { ClientPaymentLinksPanel } from "@components/clients/ClientPaymentLinksPanel";
+import { CustomerSalesPanel } from "@components/sales/CustomerSalesPanel";
 import type { FollowUpFormSubmit } from "@components/sales/FollowUpForm";
 import { EntityHistoryTimeline } from "@components/history/EntityHistoryTimeline";
 import { ActivityHistoryFilters } from "@components/history/ActivityHistoryFilters";
@@ -37,7 +38,7 @@ import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { theme } from "@theme/theme";
 import { useAppToast } from "@hooks/useAppToast";
 
-type ClientDetailTab = "details" | "meetings" | "payments" | "history";
+type ClientDetailTab = "details" | "meetings" | "orders" | "payments" | "history";
 
 const CLIENT_HISTORY_FILTERS = [
   { id: "all", label: "All" },
@@ -132,7 +133,9 @@ export const ClientDetailScreen: React.FC = () => {
     canRevealClientCredentials,
     canManageClientPaymentLinks,
     canCreateFollowUp,
-    canManageFollowUps
+    canManageFollowUps,
+    canViewQuotations,
+    canViewSalesOrders
   } = usePermissions();
 
   const [activeTab, setActiveTab] = useState<ClientDetailTab>("details");
@@ -250,6 +253,7 @@ export const ClientDetailScreen: React.FC = () => {
             options={[
               { id: "details", label: "Details" },
               { id: "meetings", label: "Meetings" },
+              ...(canViewQuotations || canViewSalesOrders ? [{ id: "orders", label: "Orders" }] : []),
               ...(canManageClientPaymentLinks ? [{ id: "payments", label: "Payments" }] : []),
               {
                 id: "history",
@@ -363,6 +367,10 @@ export const ClientDetailScreen: React.FC = () => {
             onMeetingUpdateSaved={() => setActiveTab("history")}
             onOpenVisit={id => navigation.navigate("SalesVisitDetail", { visitId: id })}
           />
+        ) : null}
+
+        {activeTab === "orders" ? (
+          <CustomerSalesPanel clientId={clientId} customerName={data?.companyName} />
         ) : null}
 
         {activeTab === "payments" && canManageClientPaymentLinks ? (

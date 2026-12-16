@@ -67,6 +67,13 @@ export type RootStackParamList = {
     leadEmail?: string;
     leadPhone?: string;
   };
+  ProductsList: undefined;
+  ProductDetail: { productId: string };
+  QuotationsList: undefined;
+  QuotationDetail: { quotationId: string };
+  CreateQuotation: { leadId?: string; clientId?: string; customerName?: string } | undefined;
+  SalesOrdersList: undefined;
+  SalesOrderDetail: { orderId: string };
 };
 
 export type MobileStackRoute = keyof RootStackParamList;

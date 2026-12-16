@@ -46,6 +46,27 @@ export const SALES_HUB_ITEMS: HubMenuItem[] = [
     route: "ProposalsList"
   },
   {
+    id: "products",
+    label: "Products",
+    permission: "products.view",
+    icon: "pricetags-outline",
+    route: "ProductsList"
+  },
+  {
+    id: "quotations",
+    label: "Quotations",
+    permission: "quotations.view",
+    icon: "document-attach-outline",
+    route: "QuotationsList"
+  },
+  {
+    id: "sales-orders",
+    label: "Sales orders",
+    permission: "orders.view",
+    icon: "cart-outline",
+    route: "SalesOrdersList"
+  },
+  {
     id: "clients",
     label: "Clients",
     permissions: ["clients.view", "clients.viewAll"],
