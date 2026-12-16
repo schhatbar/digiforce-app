@@ -168,7 +168,7 @@ export const QuotationDetailScreen: React.FC = () => {
                           { text: "Turned down", style: "destructive", onPress: () => decide.mutate("rejected") }
                         ])
                       }
-                      disabled={busy}
+                      disabled={busy || Boolean(quote.orderId)}
                     />
                   </View>
                 ) : null}
