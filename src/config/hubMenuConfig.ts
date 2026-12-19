@@ -218,6 +218,13 @@ export const WORK_HUB_ITEMS: HubMenuItem[] = [
     route: "TasksList"
   },
   {
+    id: "chat",
+    label: "Chat",
+    permission: "chat.use",
+    icon: "chatbubbles-outline",
+    route: "ChatList"
+  },
+  {
     id: "policies",
     label: "Policies",
     permissions: [
