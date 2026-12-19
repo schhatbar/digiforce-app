@@ -31,6 +31,7 @@ const HR_HUB_KEYS = [
 ];
 
 const WORK_HUB_KEYS = [
+  "chat.use",
   "attendance.view.mine",
   "todos.view.mine",
   "leave.view.mine",
@@ -169,6 +170,7 @@ export function usePermissions() {
     canViewMyReviews: can("reviews.view.mine"),
     canViewTeamReviews: can("reviews.view.team"),
     canViewMyPoints: can("points.view.mine"),
-    canViewWorkHub: canAny(WORK_HUB_KEYS)
+    canViewWorkHub: canAny(WORK_HUB_KEYS),
+    canUseChat: can("chat.use")
   };
 }

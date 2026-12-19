@@ -264,6 +264,16 @@ export const MOBILE_MENU_ITEMS: MobileMenuItem[] = [
     route: "DailyTodoScreen"
   },
   {
+    id: "chat",
+    label: "Chat",
+    sectionId: "work_management",
+    sectionTitle: "Work Management",
+    permission: "chat.use",
+    icon: "chatbubbles-outline",
+    implemented: true,
+    route: "ChatList"
+  },
+  {
     id: "tasks",
     label: "Tasks",
     sectionId: "work_management",

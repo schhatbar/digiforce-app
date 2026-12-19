@@ -74,6 +74,10 @@ export type RootStackParamList = {
   CreateQuotation: { leadId?: string; clientId?: string; customerName?: string } | undefined;
   SalesOrdersList: undefined;
   SalesOrderDetail: { orderId: string };
+  ChatList: undefined;
+  ChatChannel: { channelId: string; title?: string };
+  ChatThread: { channelId: string; rootId: string; title?: string };
+  ChatNew: undefined;
 };
 
 export type MobileStackRoute = keyof RootStackParamList;

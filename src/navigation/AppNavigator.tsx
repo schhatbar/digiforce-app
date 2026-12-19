@@ -65,6 +65,10 @@ import { DailyTodoScreen } from "@screens/work/DailyTodoScreen";
 import { MyLeavesScreen } from "@screens/work/MyLeavesScreen";
 import { MyPayslipsScreen } from "@screens/hr/MyPayslipsScreen";
 import { TasksListScreen } from "@screens/work/TasksListScreen";
+import { ChatListScreen } from "@screens/chat/ChatListScreen";
+import { ChatChannelScreen } from "@screens/chat/ChatChannelScreen";
+import { ChatThreadScreen } from "@screens/chat/ChatThreadScreen";
+import { ChatNewScreen } from "@screens/chat/ChatNewScreen";
 import { PoliciesScreen } from "@screens/work/PoliciesScreen";
 import { TimesheetsScreen } from "@screens/work/TimesheetsScreen";
 import { MyReviewsScreen } from "@screens/work/MyReviewsScreen";
@@ -268,6 +272,7 @@ export const AppNavigator: React.FC = () => {
     canViewMyLeaves,
     canViewMyPayslips,
     canViewTasks,
+    canUseChat,
     canViewPolicies,
     canViewTimesheets,
     canViewMyReviews,
@@ -451,6 +456,14 @@ export const AppNavigator: React.FC = () => {
           {canViewMyPayslips
             ? stack("MyPayslipsScreen", MyPayslipsScreen, "My Payslips", false)
             : null}
+          {canUseChat ? (
+            <>
+              {stack("ChatList", ChatListScreen, "Chat", false)}
+              {stack("ChatChannel", ChatChannelScreen, "Chat", false)}
+              {stack("ChatThread", ChatThreadScreen, "Thread", false)}
+              {stack("ChatNew", ChatNewScreen, "New message", false)}
+            </>
+          ) : null}
           {canViewTasks ? (
             <>
               {stack("TasksList", TasksListScreen, "Tasks", false)}

@@ -6,6 +6,8 @@ export type InboxTarget =
   | { name: "ClientDetail"; params: { clientId: string } }
   | { name: "ProposalDetail"; params: { proposalId: string } }
   | { name: "TaskDetail"; params: { taskId: string } }
+  | { name: "ChatChannel"; params: { channelId: string } }
+  | { name: "ChatThread"; params: { channelId: string; rootId: string } }
   | { name: "InterviewDetail"; params: { interviewId: string } }
   | { name: "ReviewDetail"; params: { reviewId: string } }
   | { name: "PortfolioDetail"; params: { portfolioId: string } }
@@ -50,6 +52,12 @@ export function getNotificationInboxTarget(n: AppNotification | null | undefined
   }
   if (model === "Proposal" && rid) {
     return { name: "ProposalDetail", params: { proposalId: rid } };
+  }
+  if (model === "ChatMessage") {
+    const channelId = validId(metaString(meta, "channelId"));
+    const rootId = validId(metaString(meta, "threadRootId"));
+    if (channelId && rootId) return { name: "ChatThread", params: { channelId, rootId } };
+    if (channelId) return { name: "ChatChannel", params: { channelId } };
   }
   if (model === "Task" && rid) {
     return { name: "TaskDetail", params: { taskId: rid } };
@@ -111,6 +119,12 @@ export function navigateInboxTarget(target: InboxTarget): void {
       return;
     case "TaskDetail":
       navigationRef.navigate("TaskDetail", target.params);
+      return;
+    case "ChatChannel":
+      navigationRef.navigate("ChatChannel", target.params);
+      return;
+    case "ChatThread":
+      navigationRef.navigate("ChatThread", target.params);
       return;
     case "InterviewDetail":
       navigationRef.navigate("InterviewDetail", target.params);
