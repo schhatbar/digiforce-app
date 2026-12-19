@@ -1,7 +1,10 @@
 import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
+import { customFieldsOf } from "@utils/customFieldFormat";
 
 export interface TaskRow {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   title: string;
   status?: string;
@@ -52,6 +55,7 @@ function mapTaskRow(row: unknown): TaskRow {
   const r = row as Record<string, unknown>;
   const assignees = r.assignees as Array<Record<string, unknown>> | undefined;
   return {
+    customFields: customFieldsOf(r),
     id: String(r._id ?? r.id),
     title: String(r.title ?? "Task"),
     status: r.status != null ? String(r.status) : undefined,

@@ -10,6 +10,7 @@ import type {
 import { SPANCO_STAGES } from "@config/salesSpanco";
 import { resolveLeadType } from "@config/salesLeadTypes";
 import { normalizeMeetingPurpose } from "@constants/salesMeetingPurpose";
+import { customFieldsOf } from "@utils/customFieldFormat";
 
 type RawUserRef = {
   _id?: string;
@@ -175,6 +176,7 @@ export function mapApiLead(raw: RawLead): SalesLead {
   const companyName = String(raw.companyName ?? "").trim() || "Unnamed company";
 
   return {
+    customFields: customFieldsOf(raw),
     id: String(id),
     companyName,
     contactName: raw.contactName ?? "",

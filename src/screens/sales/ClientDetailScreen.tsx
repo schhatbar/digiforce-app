@@ -37,6 +37,7 @@ import { followUpSubmitToCreateBody } from "@utils/followUpCreateBody";
 import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { theme } from "@theme/theme";
 import { useAppToast } from "@hooks/useAppToast";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 type ClientDetailTab = "details" | "meetings" | "orders" | "payments" | "history";
 
@@ -326,6 +327,8 @@ export const ClientDetailScreen: React.FC = () => {
             </>
           )}
         </AppCard>
+
+        <CustomFieldsCard entity="client" values={data?.customFields} />
 
         <ClientCredentialsSection
           clientId={clientId}

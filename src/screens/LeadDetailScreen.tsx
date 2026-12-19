@@ -58,6 +58,7 @@ import type { RootStackParamList } from "@navigation/routes";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { LeadType, SpancoStage } from "@types/domain";
 import { theme } from "@theme/theme";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 type LeadDetailRoute = RouteProp<RootStackParamList, "LeadDetail">;
 type LeadDetailTab = "followUps" | "details" | "history";
@@ -351,6 +352,8 @@ export const LeadDetailScreen: React.FC = () => {
             />
           ) : null}
         </AppCard>
+
+        <CustomFieldsCard entity="lead" values={lead.customFields} style={styles.pipelineCard} />
 
         <AppCard style={styles.pipelineCard}>
           {canManageLeads ? (

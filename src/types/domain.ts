@@ -110,6 +110,8 @@ export interface LinkedClientRef {
 }
 
 export interface SalesLead {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   companyName: string;
   contactName?: string;

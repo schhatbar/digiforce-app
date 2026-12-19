@@ -18,6 +18,7 @@ import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
 import { formatDateIso } from "@utils/dateFormat";
 import { theme } from "@theme/theme";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 const TASK_STATUSES = ["Backlog", "Pending", "In Progress", "Done", "Blocked", "Cancelled"];
 
@@ -168,6 +169,8 @@ export const TaskDetailScreen: React.FC = () => {
             <LabelValueRow label="Status" value={status} isLast />
           )}
         </AppCard>
+
+        <CustomFieldsCard entity="task" values={data.customFields} />
 
         {canCreateTimeLog ? (
           <AppCard style={styles.timeLogCard}>

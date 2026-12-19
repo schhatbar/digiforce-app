@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
 import { displayRef } from "@utils/displayValue";
+import { customFieldsOf } from "@utils/customFieldFormat";
 
 export interface EmployeeRow {
   id: string;
@@ -21,6 +22,8 @@ export interface EmployeeEducation {
 }
 
 export interface EmployeeDetail {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   fullName: string;
   employeeCode?: string;
@@ -196,6 +199,7 @@ export function mapEmployeeDetail(row: unknown): EmployeeDetail {
   const portalUser =
     portalName && portalEmail ? `${portalName} · ${portalEmail}` : portalName ?? portalEmail;
   return {
+    customFields: customFieldsOf(r),
     id: String(r._id ?? r.id ?? ""),
     fullName: text(r.fullName) ?? text(user?.name) ?? text(r.name) ?? "Employee",
     employeeCode: text(r.employeeCode),

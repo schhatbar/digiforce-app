@@ -22,6 +22,8 @@ interface EntityDetailScreenProps {
   isLoading?: boolean;
   errorMessage?: string;
   actions?: React.ReactNode;
+  /** Shown under the main card (e.g. the record's custom fields). */
+  extra?: React.ReactNode;
 }
 
 export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
@@ -30,7 +32,8 @@ export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
   fields,
   isLoading,
   errorMessage,
-  actions
+  actions,
+  extra
 }) => {
   if (isLoading) {
     return (
@@ -62,6 +65,7 @@ export const EntityDetailScreen: React.FC<EntityDetailScreenProps> = ({
             />
           ))}
         </AppCard>
+        {extra}
         {actions}
       </ScreenScrollView>
     </ScreenLayout>

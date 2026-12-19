@@ -18,6 +18,7 @@ import { formatDateDisplay } from "@utils/dateFormat";
 import { personInitials } from "@utils/designationHierarchy";
 import { openPhoneContactActions } from "@utils/phoneContactActions";
 import { theme } from "@theme/theme";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 type DetailTab = "profile" | "compensation";
 
@@ -168,6 +169,7 @@ export const EmployeeDetailScreen: React.FC = () => {
               description="Designation, manager, and dates used for leave and payroll."
               fields={role}
             />
+            <CustomFieldsCard entity="employee" values={data.customFields} />
             <ProfileSectionCard
               icon="school-outline"
               title="Education"

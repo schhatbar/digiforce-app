@@ -34,6 +34,8 @@ export interface SalesOrderLine extends SalesDocLine {
 }
 
 export interface SalesOrder extends SalesOrderRow {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   customer: SalesDocCustomer;
   lines: SalesOrderLine[];
   subtotal: number;

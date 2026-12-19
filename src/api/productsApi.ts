@@ -15,6 +15,8 @@ export interface ProductVariant {
 }
 
 export interface Product {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   name: string;
   sku?: string;

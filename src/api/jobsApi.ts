@@ -1,8 +1,11 @@
 import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
 import { displayRef } from "@utils/displayValue";
+import { customFieldsOf } from "@utils/customFieldFormat";
 
 export interface JobRow {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   title: string;
   department?: string;
@@ -38,6 +41,7 @@ export async function getJob(id: string): Promise<JobRow & { description?: strin
   const data = unwrapApiData<Record<string, unknown>>(response.data);
   const job = (data.job ?? data) as Record<string, unknown>;
   return {
+    customFields: customFieldsOf(job),
     id: String(job._id ?? job.id),
     title: String(job.title ?? "Job"),
     department: displayRef(job.department),

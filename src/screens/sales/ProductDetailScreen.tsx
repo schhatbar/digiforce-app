@@ -12,6 +12,7 @@ import { ScreenScrollView } from "@components/ui/ScreenScrollView";
 import type { RootStackParamList } from "@navigation/routes";
 import { formatMoney } from "@utils/salesDocFormat";
 import { theme } from "@theme/theme";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 export const ProductDetailScreen: React.FC = () => {
   const { productId } = useRoute<RouteProp<RootStackParamList, "ProductDetail">>().params;
@@ -50,6 +51,8 @@ export const ProductDetailScreen: React.FC = () => {
               <DocRow label={p.kind === "service" ? "SAC" : "HSN"} value={p.hsnSac || "Not set"} />
               <DocRow label="Category" value={p.category} />
             </DocSection>
+
+            <CustomFieldsCard entity="product" values={p.customFields} container={(body, title) => <DocSection title={title}>{body}</DocSection>} />
 
             {p.variants.length > 0 ? (
               <DocSection title={`Variants (${p.variants.length})`}>

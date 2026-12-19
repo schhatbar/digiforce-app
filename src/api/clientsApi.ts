@@ -2,8 +2,11 @@ import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
 import { displayRef } from "@utils/displayValue";
 import type { FeedbackActionRequired } from "./clientFeedbackApi";
+import { customFieldsOf } from "@utils/customFieldFormat";
 
 export interface Client {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   companyName: string;
   contactPerson?: string;
@@ -83,6 +86,7 @@ function mapClient(raw: Record<string, unknown>): Client {
           : undefined;
   }
   return {
+    customFields: customFieldsOf(raw),
     id: String(id),
     companyName: String(raw.companyName ?? "Client"),
     contactPerson: displayRef(raw.contactPerson),

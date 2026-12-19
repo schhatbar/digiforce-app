@@ -53,6 +53,8 @@ export interface QuotationRow {
 }
 
 export interface Quotation extends QuotationRow {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   revision?: number;
   customer: SalesDocCustomer;
   taxType?: "intra" | "inter";

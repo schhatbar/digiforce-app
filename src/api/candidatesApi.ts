@@ -1,7 +1,10 @@
 import { apiClient } from "./client";
 import { unwrapApiData } from "@utils/apiResponse";
+import { customFieldsOf } from "@utils/customFieldFormat";
 
 export interface CandidateRow {
+  /** The company's own fields (custom fields): { key: value }. Shown read-only. */
+  customFields?: Record<string, unknown>;
   id: string;
   name: string;
   email?: string;
@@ -39,6 +42,7 @@ export async function getCandidate(id: string): Promise<CandidateRow> {
   const data = unwrapApiData<{ candidate?: Record<string, unknown> }>(response.data);
   const r = data.candidate ?? (unwrapApiData<Record<string, unknown>>(response.data) as Record<string, unknown>);
   return {
+    customFields: customFieldsOf(r),
     id: String(r._id ?? r.id),
     name: String(r.name ?? "Candidate"),
     email: r.email != null ? String(r.email) : undefined,

@@ -19,6 +19,7 @@ import type { RootStackParamList } from "@navigation/routes";
 import { formatDocDate, formatMoney, quotationCanBecomeOrder, quotationIsOpen } from "@utils/salesDocFormat";
 import { whatsappUrl } from "@utils/whatsappLink";
 import { theme } from "@theme/theme";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 export const QuotationDetailScreen: React.FC = () => {
   const { quotationId } = useRoute<RouteProp<RootStackParamList, "QuotationDetail">>().params;
@@ -211,6 +212,8 @@ export const QuotationDetailScreen: React.FC = () => {
               <DocRow label="GSTIN" value={quote.customer.gstin} />
               <DocRow label="Bill to" value={quote.customer.billingAddress} />
             </DocSection>
+
+            <CustomFieldsCard entity="quotation" values={quote.customFields} container={(body, title) => <DocSection title={title}>{body}</DocSection>} />
 
             <DocSection title={`Items (${quote.lines.length})`}>
               {quote.lines.map(line => (

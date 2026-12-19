@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCandidate } from "@api/candidatesApi";
 import { EntityDetailScreen } from "@components/ui/EntityDetailScreen";
 import type { RootStackParamList } from "@navigation/routes";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 export const CandidateDetailScreen: React.FC = () => {
   const { candidateId } = useRoute<RouteProp<RootStackParamList, "CandidateDetail">>().params;
@@ -22,6 +23,7 @@ export const CandidateDetailScreen: React.FC = () => {
         { label: "Experience", value: data?.yearsOfExperience != null ? `${data.yearsOfExperience} yrs` : undefined },
         { label: "Status", value: data?.status }
       ]}
+      extra={<CustomFieldsCard entity="candidate" values={data?.customFields} />}
     />
   );
 };

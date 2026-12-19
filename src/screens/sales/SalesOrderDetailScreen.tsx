@@ -17,6 +17,7 @@ import { usePermissions } from "@hooks/usePermissions";
 import type { RootStackParamList } from "@navigation/routes";
 import { formatDocDate, formatMoney, formatQty } from "@utils/salesDocFormat";
 import { theme } from "@theme/theme";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 /** "2 items, 85 in all" (the order's list of dispatches has counts, not lines). */
 function dispatchSummary(d: Dispatch): string {
@@ -158,6 +159,8 @@ export const SalesOrderDetailScreen: React.FC = () => {
                 );
               })}
             </DocSection>
+
+            <CustomFieldsCard entity="sales_order" values={order.customFields} container={(body, title) => <DocSection title={title}>{body}</DocSection>} />
 
             {allowed?.dispatchView !== false && data?.dispatches.length ? (
               <DocSection title="Dispatches" hint="Delivery challans for this order.">

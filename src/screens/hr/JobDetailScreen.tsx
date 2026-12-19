@@ -6,6 +6,7 @@ import { getJob } from "@api/jobsApi";
 import { AppButton } from "@components/ui/AppButton";
 import { EntityDetailScreen } from "@components/ui/EntityDetailScreen";
 import type { RootStackParamList } from "@navigation/routes";
+import { CustomFieldsCard } from "@components/customFields/CustomFieldsCard";
 
 export const JobDetailScreen: React.FC = () => {
   const { jobId } = useRoute<RouteProp<RootStackParamList, "JobDetail">>().params;
@@ -24,6 +25,7 @@ export const JobDetailScreen: React.FC = () => {
         { label: "Status", value: data?.status },
         { label: "Description", value: data?.description }
       ]}
+      extra={<CustomFieldsCard entity="job" values={data?.customFields} />}
       actions={
         <AppButton
           label="View applications"
